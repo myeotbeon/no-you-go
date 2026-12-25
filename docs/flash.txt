@@ -1,5 +1,5 @@
 Five simulated people, 60 seconds each time. The most flashes in any one second; 3 is the limit.
-like people do: table 3 (red 0.5), second screen 1.5 (red 0); 20 and 21 pictures a second looked at
-all of them at once, 6 times a second: table 2.5 (red 0.5), second screen 1.5 (red 0); 24 and 25 pictures a second looked at
-one after the other, 5 times a second: table 2.5 (red 0.5), second screen 1 (red 0); 23 and 23 pictures a second looked at
-as if there were a prize for it, 9 times a second: table 2.5 (red 0.5), second screen 1 (red 0); 24 and 24 pictures a second looked at
+like people do: table 3 (red 0.5), second screen 1.5 (red 0); 23 and 24 pictures a second looked at
+all of them at once, 6 times a second: table 3 (red 0.5), second screen 1.5 (red 0); 24 and 24 pictures a second looked at
+one after the other, 5 times a second: table 3 (red 0.5), second screen 1 (red 0); 25 and 25 pictures a second looked at
+as if there were a prize for it, 9 times a second: table 2.5 (red 0.5), second screen 1 (red 0); 25 and 25 pictures a second looked at
