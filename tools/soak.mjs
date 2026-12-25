@@ -46,14 +46,16 @@ const sorted = (xs) => xs.slice().sort((a, b) => a - b)
 const q = (xs, p) => (xs.length ? sorted(xs)[Math.min(xs.length - 1, Math.floor(p * xs.length))].toFixed(1) : '-')
 const inspectors = new Map(await Promise.all([stage, wall].map(async (page) => [page, await context.newCDPSession(page)])))
 async function read(page) {
-  await inspectors.get(page).send('HeapProfiler.collectGarbage')
-  const { gaps, keys, heap, nodes } = await page.evaluate(() => {
+  const inspector = inspectors.get(page)
+  await inspector.send('HeapProfiler.collectGarbage')
+  const { usedSize } = await inspector.send('Runtime.getHeapUsage')
+  const { gaps, keys, nodes } = await page.evaluate(() => {
     const { gaps, keys } = window.meter
     window.meter.gaps = []
     window.meter.keys = []
-    return { gaps, keys, heap: performance.memory.usedJSHeapSize / 2 ** 20, nodes: document.querySelectorAll('*').length }
+    return { gaps, keys, nodes: document.querySelectorAll('*').length }
   })
-  return [heap.toFixed(1), nodes, q(gaps, 0.5), q(gaps, 0.99), gaps.filter((g) => g > 50).length, q(keys, 0.5), q(keys, 0.99)]
+  return [(usedSize / 2 ** 20).toFixed(1), nodes, q(gaps, 0.5), q(gaps, 0.99), gaps.filter((g) => g > 50).length, q(keys, 0.5), q(keys, 0.99)]
 }
 
 const columns = ['heap MB', 'elements', 'frame p50 ms', 'frame p99 ms', 'frames over 50 ms', 'key to frame p50 ms', 'key to frame p99 ms']

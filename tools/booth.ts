@@ -15,7 +15,7 @@ export interface Booth {
 
 /** The built file in two windows of one browser, without a network. The second one is opened from the staff panel, like at the booth. */
 export async function openBooth(watch: string | (() => void)): Promise<Booth> {
-  const browser = await chromium.launch({ channel: process.env.CHANNEL ?? 'chrome', args: ['--force-device-scale-factor=1', '--enable-precise-memory-info'] })
+  const browser = await chromium.launch({ channel: process.env.CHANNEL ?? 'chrome', args: ['--force-device-scale-factor=1'] })
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, offline: true, acceptDownloads: true })
   await context.addInitScript(watch)
   const problems = new Set<string>()

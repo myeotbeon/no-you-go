@@ -19,6 +19,9 @@
     <inspection_tool class="c72d8a78-d7f7-5be0-9c85-ebf99522fa8d" enabled="true" level="ERROR" enabled_by_default="false">
       <scope name="The rules" level="ERROR" enabled="true" />
     </inspection_tool>
+    <inspection_tool class="1e427d70-6ce4-51e2-b3a1-cd1fc8b93e3f" enabled="true" level="ERROR" enabled_by_default="false">
+      <scope name="The rules" level="ERROR" enabled="true" />
+    </inspection_tool>
     <inspection_tool class="JSCommentMatchesSignature" enabled="false" level="WARNING" enabled_by_default="false" />
     <inspection_tool class="SSBasedInspection" enabled="true" level="WARNING" enabled_by_default="true">
       <searchConfiguration name="The rules never look at a clock" uuid="49d59a29-7ebb-545e-9b31-9b1654efc74d" description="A take is a seed and a list of key presses. The second screen, the tests and the film all play it again, and must get the same round to the millisecond." suppressId="ClockInTheRules" problemDescriptor="The rules get the time from whoever calls them. With a clock in here, a round could not be played again." text="$clock$.now()" recursive="true" case_sensitive="true" type="TypeScript" pattern_context="default">
@@ -45,10 +48,14 @@
         <constraint name="target" within="" contains="" />
         <constraint name="args" minCount="0" maxCount="2147483647" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="The rules only use arithmetic that is the same in every browser" uuid="c72d8a78-d7f7-5be0-9c85-ebf99522fa8d" description="ECMAScript leaves the precision of these functions to the browser. A round that is played again somewhere else would not end the same way." suppressId="InexactMathInTheRules" problemDescriptor="This function may differ in the last digit from one browser to the next, and a replay would drift. Rounding, min, max and sqrt are exact." text="Math.$f$($args$)" recursive="true" case_sensitive="true" type="TypeScript" pattern_context="default">
+      <searchConfiguration name="The rules only use arithmetic that is the same in every browser" uuid="c72d8a78-d7f7-5be0-9c85-ebf99522fa8d" description="ECMAScript leaves the precision of these functions to the browser. A round that is played again somewhere else would not end the same way." suppressId="InexactMathInTheRules" problemDescriptor="#ref may differ in the last digit from one browser to the next, and a replay would drift. Rounding, min, max and sqrt are exact." text="Math.$f$($args$)" recursive="true" case_sensitive="true" type="TypeScript" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="f" regexp="sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|exp|expm1|log|log10|log1p|log2|pow|cbrt|hypot" within="" contains="" />
         <constraint name="args" minCount="0" maxCount="2147483647" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="The rules never write down when somebody looked" uuid="1e427d70-6ce4-51e2-b3a1-cd1fc8b93e3f" description="A round goes on whether somebody looks or not. Two screens look at different moments, and must still find the same thing at the same time." suppressId="LookInTheRules" problemDescriptor="That is when somebody looked, not when it happened. Take the time from the press." text="$x$ = now" recursive="true" case_sensitive="true" type="TypeScript" pattern_context="default">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="x" regexp="this\.#now" negateName="true" within="" contains="" />
       </searchConfiguration>
       <searchConfiguration name="Nothing leaves this machine" uuid="c564bbdb-10fc-581d-917a-d0bd7ddc1a01" description="BOOTH.md tells the staff that the game needs no network and that nothing about a visitor leaves the laptop." suppressId="NetworkInTheGame" problemDescriptor="The game promises a booth that it works without a network and sends nothing." text="$net$($args$)" recursive="true" case_sensitive="true" type="TypeScript" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
