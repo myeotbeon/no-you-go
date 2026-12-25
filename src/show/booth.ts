@@ -33,6 +33,8 @@ export interface Booth {
   /** how long each recorded line is, ms */
   readonly lengths: Readonly<Record<string, number>>
   readonly book: Book
+  /** where somebody who is not here can open this same file; without it there is no code to scan */
+  readonly home?: string | undefined
   /** a new seed for every session */
   seed(): string
 }

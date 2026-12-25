@@ -24,7 +24,7 @@ const voices = lengths()
 const r = rng(`${q.get('seed') ?? 'wall'} live`)
 const wall = new Wall(voices, new Book(await Ledger.open('nobody', isEntry, undefined)), r)
 const stage = new Stage()
-const show = new Show({ stage, book, lengths: voices, seed: () => String(r.next()), ears: DEAF }, 0)
+const show = new Show({ stage, book, lengths: voices, seed: () => String(r.next()), home: q.get('home') ?? undefined, ears: DEAF }, 0)
 let scene = show.scene
 let sent = 0
 let now = 0

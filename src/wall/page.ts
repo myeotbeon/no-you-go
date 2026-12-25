@@ -1,3 +1,5 @@
+import { type Box, drawCode } from '../home/chart.ts'
+import type { Modules } from '../home/qr.ts'
 import { FACE, layout, RED } from '../stage/bubble.ts'
 import { brush, curve, fill, halftone, INK, type Line, PAPER, type Sheet, trace } from '../stage/ink.ts'
 import { type Table, tableOf } from '../show/book.ts'
@@ -5,23 +7,17 @@ import { fitting, paper, poster } from '../stage/results.ts'
 import type { Row, Sight } from './sight.ts'
 
 /** The wall is one page of a comic: today's best, everybody else, what is going on, and what nobody heard. */
-interface Box {
-  x: number
-  y: number
-  w: number
-  h: number
-}
 const BEST: Box = { x: 34, y: 34, w: 504, h: 366 }
 const LIST: Box = { x: 34, y: 428, w: 504, h: 618 }
 export const SCREEN: Box = { x: 566, y: 34, w: 1320, h: 742.5 }
 const UNHEARD: Box = { x: 566, y: 804, w: 1320, h: 242 }
-const YELLOW = '#ffcf0f'
+export const YELLOW = '#ffcf0f'
 const FAINT = '#75674c'
 export const WALLPAPER = '#efe6d0'
 const ROWS = 6
 const ROW = 94
 
-const frame = ({ x, y, w, h }: Box): Line => curve([[x, y, 1], [x + w / 2, y - 2], [x + w, y, 1], [x + w + 1, y + h / 2], [x + w, y + h, 1], [x + w / 2, y + h + 2], [x, y + h, 1], [x - 1, y + h / 2]], true, 40)
+export const frame = ({ x, y, w, h }: Box): Line => curve([[x, y, 1], [x + w / 2, y - 2], [x + w, y, 1], [x + w + 1, y + h / 2], [x + w, y + h, 1], [x + w / 2, y + h + 2], [x, y + h, 1], [x - 1, y + h / 2]], true, 40)
 
 export function drawFrame(ctx: CanvasRenderingContext2D, box: Box, seed: number, take: number): void {
   brush(ctx, frame(box), 10, seed, take)
@@ -126,6 +122,16 @@ function drawList(ctx: CanvasRenderingContext2D, { boards, newest, squads, peopl
   ctx.textAlign = 'left'
 }
 
+/** In the place of the list, as long as the squad it is about may still be standing there. */
+function drawTakeHome(ctx: CanvasRenderingContext2D, code: Modules, take: number): void {
+  const { x, y, w } = LIST
+  fill(ctx, frame(LIST), PAPER)
+  brush(ctx, frame(LIST), 10, 620, take)
+  block(ctx, 'Take your minute home', x + w / 2, y + 16, w - 50, 70, 44, INK, 'center')
+  drawCode(ctx, code, x + (w - 392) / 2, y + 106, 392)
+  block(ctx, 'This is not a link to a recording. It is the recording.', x + w / 2, y + 522, w - 60, 82, 32, FAINT, 'center')
+}
+
 /** Before anybody has been drowned out. */
 const BLANK = ['This space', 'is for things', 'nobody hears.'].map((text) => ({ text, sign: '' }))
 /** ...and with the rule on top of the first one. */
@@ -164,13 +170,15 @@ function drawUnheard(ctx: CanvasRenderingContext2D, { count, papers, rule }: Unh
 /**
  * Everything that stands still between two frames.
  * @param chase put the last squad in the yellow box, not the best one
+ * @param code what they can take home, if they are still here
  */
-export function drawPage(ctx: CanvasRenderingContext2D, sight: Sight, table: Table, chase: boolean, unheard: Unheard, take: number): void {
+export function drawPage(ctx: CanvasRenderingContext2D, sight: Sight, table: Table, chase: boolean, unheard: Unheard, code: Modules | null, take: number): void {
   ctx.fillStyle = WALLPAPER
   ctx.fillRect(0, 0, 1920, 1080)
   const last = chase ? sight.lasts[table] : null
   drawBest(ctx, last ?? sight.boards[table][0], table, last !== null, take)
-  drawList(ctx, sight, table, take)
+  if (code) drawTakeHome(ctx, code, take)
+  else drawList(ctx, sight, table, take)
   drawUnheard(ctx, unheard, take)
 }
 

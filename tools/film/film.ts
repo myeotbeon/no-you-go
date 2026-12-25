@@ -26,7 +26,7 @@ const book = new Book(await Ledger.open('film', isEntry, undefined))
 for (let i = 0; i < num('squads', 0); i++) book.add({ build: 'film', name: 'x', height: 4 + 4 * seeds.next(), people: num('people', 1), box: 5, clashes: 1, unheard: 0, worst: null, politest: null, lost: [], take: { seed: 'x', seats: [], presses: [] } })
 let now = 0
 const kinds: { kind: string; at: number }[] = []
-const show = new Show({ stage, book, lengths: lengths(), seed: () => String(seeds.next()), ears: { ...DEAF, hear: (m) => void kinds.push(m) } }, now)
+const show = new Show({ stage, book, lengths: lengths(), seed: () => String(seeds.next()), home: q.get('home') ?? undefined, ears: { ...DEAF, hear: (m) => void kinds.push(m) } }, now)
 const bots = KEYS.slice(0, num('people', 1)).map((key, i) => new Bot(key, { lag: num('lag', 260) + i * 90, rude: num('rude', 0) }))
 const start = num('at', 2000)
 const want = q.get('scene') ?? 'title'

@@ -1,5 +1,6 @@
+import { drawKeepsake, type Keepsake, SECOND_PAGE } from '../home/keepsake.ts'
 import type { Book } from '../show/book.ts'
-import { DEAF } from '../show/booth.ts'
+import { DEAF, type Ears } from '../show/booth.ts'
 import { Coach } from '../show/coach.ts'
 import { Show } from '../show/show.ts'
 import type { Channel, Moment } from '../sim/channel.ts'
@@ -29,10 +30,13 @@ export interface Act {
 /** Plays a take on a stage of its own, forwards, at any speed. */
 class Screening {
   readonly stage = new Stage()
+  readonly #take: Take
   readonly #replay: Replay
+  #next = 0
   #t = 0
 
   constructor(take: Take, lengths: Lengths, from: number, chairs: readonly (Chair | null)[] = take.seats, check = false) {
+    this.#take = take
     this.#replay = check ? new Replay(take, [], hello(lengths)) : new Replay(take, NINE, newScript(lengths))
     chairs.forEach((chair, seat) => this.stage.sit(seat, chair))
     this.to(from)
@@ -49,6 +53,12 @@ class Screening {
   }
 
   to(t: number): Moment[] {
+    // Whoever has walked away is only sitting there in spirit, until they touch their key again.
+    for (let press = this.#take.presses[this.#next]; press && press[0] <= t; press = this.#take.presses[++this.#next]) {
+      const [, seat, what] = press
+      const chair = this.stage.chairs[seat]
+      if (chair?.person && what !== 0 && (chair.away ?? false) !== (what < 0)) this.stage.sit(seat, { ...chair, away: what < 0 })
+    }
     const moments = this.#replay.advance(t)
     for (const moment of moments) this.stage.handle(moment, this.channel)
     this.stage.step((t - this.#t) / 1000, t, this.channel)
@@ -81,14 +91,18 @@ export class LiveAct implements Act {
   readonly #check: boolean
   readonly #screen: Screening
   readonly #coach: Coach
+  readonly #ears: Ears
   #known: number
   #finished = false
   #cut = ''
   #warned = false
   lost = 0
 
-  /** @param heights the ones to beat: the best of the day, and the squad before */
-  constructor({ name, take, t, check }: Session, chairs: readonly (Chair | null)[], heights: { record: number; last: number }, lengths: Lengths) {
+  /**
+   * @param heights the ones to beat: the best of the day, and the squad before
+   * @param ears the wall hangs next to the loudspeaker of the stage and has none of its own
+   */
+  constructor({ name, take, t, check }: Session, chairs: readonly (Chair | null)[], heights: { record: number; last: number }, lengths: Lengths, ears = DEAF) {
     this.title = check ? 'Mic check!' : name
     this.#take = take
     this.#check = check
@@ -104,6 +118,7 @@ export class LiveAct implements Act {
       stage.tell('Everybody at once!', t, 9000)
     }
     this.#coach = new Coach(stage, { last: heights.last, crowd: true })
+    this.#ears = ears
   }
 
   get note(): string {
@@ -122,15 +137,10 @@ export class LiveAct implements Act {
   hear(t: number, presses: readonly Press[]): void {
     this.#take.presses.push(...presses)
     this.#known = t
-    const { stage } = this.#screen
-    for (const [, seat, what] of presses) {
-      const chair = stage.chairs[seat]
-      if (chair?.person && what !== 0 && (chair.away ?? false) !== (what < 0)) stage.sit(seat, { ...chair, away: what < 0 })
-    }
   }
 
   /** The stage has moved on. There is nothing left to wait for. */
-  finish(chairs: readonly (Chair | null)[]): void {
+  finish(chairs: readonly (Chair | null)[] = []): void {
     this.#known = Infinity
     this.#finished = true
     chairs.forEach((chair, seat) => this.#screen.stage.sit(seat, chair))
@@ -140,6 +150,7 @@ export class LiveAct implements Act {
     const { t, channel, stage } = this.#screen
     const late = this.#known === Infinity ? t : this.#known - BEHIND
     for (const m of this.#screen.to(Math.max(t, Math.min(this.#known, Math.max(t + dt, late))))) {
+      this.#ears.hear(m, channel, (seat) => stage.chairs[seat]?.who)
       if (this.#check) continue
       this.#coach.see(m, channel)
       if (m.kind === 'lost') this.lost++
@@ -166,44 +177,54 @@ export class LiveAct implements Act {
 
 /** Long enough to read all of it once. */
 const RESULTS_FOR = 4600
+/** Long enough to find the telephone, too. */
+const PHOTO_FOR = 45_000
 
-/** How high they got: the same picture that the five of them are looking at. It comes back after the slow part, for the photo. */
+/** How high they got: the same picture that the five of them are looking at. It comes back after the slow part, for the photo and with their minute on it. */
 export class ResultAct implements Act {
   /** the name of the squad is in the picture */
   readonly title = ''
   readonly note: string
   readonly results: Results
   readonly table: Screening
-  readonly photo: boolean
-  #t: number
+  readonly photo: Keepsake | null
+  /** the code hangs next to the picture, where it can be bigger */
+  readonly #sheet: Keepsake | null
+  #t = 0
 
-  constructor(results: Results, table: Screening, photo = false) {
+  constructor(results: Results, table: Screening, photo: Keepsake | null = null) {
     this.results = results
     this.table = table
     this.photo = photo
+    this.#sheet = photo && { ...photo, code: null }
     this.note = photo ? 'Somebody take a picture!' : ''
-    this.#t = photo ? RESULTS_READY : 0
   }
 
-  /** The second time it stays until the stage has something new. */
+  /** The second time it stays until the stage has something new, or until everybody must have left. */
   get over(): boolean {
-    return !this.photo && this.#t > RESULTS_FOR
+    return this.#t > (this.photo ? PHOTO_FOR : RESULTS_FOR)
   }
 
   get told(): boolean {
-    return this.photo
+    return this.photo !== null
   }
 
   tick(dt: number): void {
     this.#t += dt
-    pose(this.table.stage, this.results, this.#t, this.table.t)
+    pose(this.table.stage, this.results, this.#shown, this.table.t)
     this.table.to(this.table.t + dt)
+  }
+
+  /** The second time nothing has to be unfolded again. */
+  get #shown(): number {
+    return this.photo ? RESULTS_READY + this.#t : this.#t
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
     this.table.draw(ctx)
     // On this side of the table there is no key to hold.
-    drawResults(ctx, this.results, Math.min(this.#t, RESULTS_READY), this.table.t, 0)
+    drawResults(ctx, this.results, Math.min(this.#shown, RESULTS_READY), this.table.t, 0)
+    if (this.#sheet) drawKeepsake(ctx, this.#sheet, SECOND_PAGE + this.#t, this.table.t)
   }
 }
 

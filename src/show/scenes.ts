@@ -1,3 +1,4 @@
+import { drawKeepsake, keep, type Keepsake, SECOND_PAGE } from '../home/keepsake.ts'
 import { rng } from '../kernel/rng.ts'
 import { castFour, type Name, NAMES } from '../sim/cast.ts'
 import { Channel, type Moment, type Script, type Seat, type Sitting } from '../sim/channel.ts'
@@ -541,6 +542,7 @@ export class Result extends OnAir {
   readonly name = 'result'
   readonly channel: Channel
   readonly results: Results
+  readonly keepsake: Keepsake
   readonly #from: number
   readonly #cues: [number, Cue][]
   /** everybody who is holding a key, the first one first */
@@ -582,11 +584,12 @@ export class Result extends OnAir {
       advice: advice(report, take.seats),
       verdicts: verdicts(report, take.seats),
     }
+    this.keepsake = keep(take, BUILD, booth.lengths, booth.home)
     stage.hush()
     pose(stage, this.results, 0, now)
     this.channel = new Channel(everybody(stage.chairs, 'um'), [], hello(booth.lengths), take.seed, now)
     const nine = report.height > 8.999
-    this.#cues = [[350, 'count'], ...papers.map((_, i): [number, Cue] => [1350 + i * 420, 'paper']), [1750, nine ? 'nine' : rank === 1 ? 'first' : 'stamp'], [3300, 'pop'], [RESULTS_READY, 'pop']]
+    this.#cues = [[350, 'count'], ...papers.map((_, i): [number, Cue] => [1350 + i * 420, 'paper']), [1750, nine ? 'nine' : rank === 1 ? 'first' : 'stamp'], [3300, 'pop'], [RESULTS_READY, 'pop'], [SECOND_PAGE, 'paper']]
   }
 
   override press(button: Button, at: number): void {
@@ -616,5 +619,6 @@ export class Result extends OnAir {
   override draw(ctx: CanvasRenderingContext2D, now: number): void {
     const [first] = this.#held.values()
     drawResults(ctx, this.results, now - this.#from, now, first ? Math.min(1, Math.max(0, (now - first.at) / 450)) : 0)
+    drawKeepsake(ctx, this.keepsake, now - this.#from, now)
   }
 }

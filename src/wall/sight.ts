@@ -1,3 +1,4 @@
+import type { Keepsake } from '../home/keepsake.ts'
 import { type OpenChannel, StageLink } from '../kernel/link.ts'
 import { rng } from '../kernel/rng.ts'
 import type { Scope } from '../kernel/scope.ts'
@@ -50,6 +51,7 @@ export interface Sight {
   live: (Session & { table: Table }) | null
   /** what the five of them are looking at when it is over */
   results: Results | null
+  keepsake: Keepsake | null
   chairs: readonly (Chair | null)[]
 }
 
@@ -92,6 +94,7 @@ export function look(book: Book, scene: Scene, now: number, chairs: readonly (Ch
     highlights: [...(newest ? highlight(newest) : []), ...longest.slice(0, 5)],
     live: live && { name: squadName(rng(`${live.take.seed}/name`)), take: live.take, t: Math.round(now) - live.from, check: live.check, table: tableOf(live.people) },
     results: scene instanceof Result ? scene.results : null,
+    keepsake: scene instanceof Result ? scene.keepsake : null,
     chairs,
   }
 }

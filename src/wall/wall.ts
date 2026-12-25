@@ -8,7 +8,7 @@ import { type Act, IdleAct, type Lengths, LiveAct, ReplayAct, ResultAct } from '
 import { caption, drawFrame, drawPage, SCREEN } from './page.ts'
 import type { Beat, Highlight, Sight } from './sight.ts'
 
-const NOTHING: Sight = { scene: 'title', boards: [[], [], []], lasts: [null, null, null], newest: null, squads: 0, people: 0, unheard: 0, lost: [], highlights: [], live: null, results: null, chairs: [] }
+const NOTHING: Sight = { scene: 'title', boards: [[], [], []], lasts: [null, null, null], newest: null, squads: 0, people: 0, unheard: 0, lost: [], highlights: [], live: null, results: null, keepsake: null, chairs: [] }
 const PAPERS_FOR = 7000
 const BOARD_FOR = 9000
 const IDLE_FOR = 9000
@@ -74,7 +74,7 @@ export class Wall implements WallHandlers<Sight, Beat> {
     } else if (this.#act instanceof LiveAct) {
       if (sight.results) this.#act.finish(sight.chairs)
       else this.#act = this.#idle()
-    } else if (this.#act instanceof IdleAct || (this.#act instanceof ResultAct && this.#act.photo && !sight.results)) this.#act = this.#idle(this.#act)
+    } else if (this.#act instanceof IdleAct || (this.#act instanceof ResultAct && this.#act.photo && (sight.scene === 'join' || sight.scene === 'check'))) this.#act = this.#idle(this.#act)
   }
 
   event([t, presses]: Beat): void {
@@ -99,7 +99,7 @@ export class Wall implements WallHandlers<Sight, Beat> {
 
   /** First how high they got, then how it sounded, slowly, and then once more how high they got. */
   #next(): Act {
-    const { highlights, newest, results, scene } = this.#sight
+    const { highlights, keepsake, newest, results, scene } = this.#sight
     if (this.#act instanceof LiveAct && results) {
       this.#table = this.#act.table
       return new ResultAct(results, this.#table)
@@ -115,7 +115,7 @@ export class Wall implements WallHandlers<Sight, Beat> {
       this.#waiting = null
       return act
     }
-    if (results && this.#table) return new ResultAct(results, this.#table, true)
+    if (results && this.#table && !(this.#act instanceof ResultAct && this.#act.photo)) return new ResultAct(results, this.#table, keepsake)
     const busy = scene === 'join' || scene === 'check'
     if (busy || highlights.length === 0 || !(this.#act instanceof IdleAct)) return this.#idle()
     return new ReplayAct(highlights[this.#turn++ % highlights.length] as Highlight, false, this.#lengths)
@@ -170,7 +170,8 @@ export class Wall implements WallHandlers<Sight, Beat> {
     const chase = this.#act instanceof IdleAct && this.#now - this.#boardAt > BOARD_FOR / 2 && last !== null && last.at !== this.#sight.boards[this.#board][0]?.at
     const from = lost.length > 0 ? this.#papers % lost.length : 0
     const papers = lost.length > 0 ? Array.from({ length: Math.min(3, lost.length) }, (_, i) => lost[(from + i) % lost.length] as Sight['lost'][number]) : []
-    const print = `${this.#sight.newest?.at} ${this.#sight.boards.map((rows) => rows[0]?.at)} ${this.#board} ${chase} ${live} ${count} ${from}`
-    return (this.#sheets[take] as Print).of(print, (pen) => drawPage(pen, this.#sight, this.#board, chase, { count, papers: papers.map(({ who, line }) => ({ text: line, sign: who.toUpperCase() })), rule: live }, take))
+    const code = this.#act instanceof ResultAct ? (this.#act.photo?.code ?? null) : null
+    const print = `${this.#sight.newest?.at} ${this.#sight.boards.map((rows) => rows[0]?.at)} ${this.#board} ${chase} ${live} ${count} ${from} ${code !== null}`
+    return (this.#sheets[take] as Print).of(print, (pen) => drawPage(pen, this.#sight, this.#board, chase, { count, papers: papers.map(({ who, line }) => ({ text: line, sign: who.toUpperCase() })), rule: live }, code, take))
   }
 }

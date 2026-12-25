@@ -485,12 +485,26 @@ describe('The second screen', () => {
     close()
   })
 
-  it('puts the height up again for the photo, until somebody else sits down', async () => {
+  it('puts the height up again for the photo, long enough to find a telephone', async () => {
     const { show, seen, run, close } = await hall('stay', 2)
-    run(18_000)
+    run(25_000)
     expect(seen).toEqual(['idle', 'check', 'live', 'result', 'replay', 'photo'])
+    // The stage is looking for somebody new by now. The code still hangs next to it.
     run(2000)
     expect(show.scene.name).toBe('title')
+    expect(seen.at(-1)).toBe('photo')
+    run(45_000)
+    expect(seen.at(-1)).toBe('idle')
+    close()
+  })
+
+  it('takes the photo down when somebody else sits down', async () => {
+    const { bots, show, seen, run, now, close } = await hall('stay', 2)
+    run(27_000)
+    expect(seen.at(-1)).toBe('photo')
+    bots[0]?.start(show, now())
+    run(100)
+    expect(show.scene.name).toBe('join')
     expect(seen.at(-1)).toBe('idle')
     close()
   })

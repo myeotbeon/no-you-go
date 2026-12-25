@@ -10,7 +10,11 @@ for (const file of globSync(['src/sim/*.ts', 'src/sound/{lines,mouth,phones,word
 /** One file, no server, no network: the whole booth fits on a memory stick. */
 export default defineConfig({
   base: './',
-  define: { __BUILD__: JSON.stringify(rules.digest('hex').slice(0, 8)) },
+  define: {
+    __BUILD__: JSON.stringify(rules.digest('hex').slice(0, 8)),
+    // A file on a memory stick does not know where else it can be opened. NO_YOU_GO_HOME=https://... tells it.
+    __HOME__: JSON.stringify(process.env.NO_YOU_GO_HOME ?? ''),
+  },
   plugins: [viteSingleFile()],
   build: { target: 'chrome130', chunkSizeWarningLimit: 2000 },
   // Some of the tests play whole evenings. A slow laptop may take its time.

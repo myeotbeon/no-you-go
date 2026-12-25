@@ -13,6 +13,9 @@ import { type Hands, listenToFingers, listenToKeys, watchPads } from './buttons.
 import { Glass, stayAwake, staysFull } from './glass.ts'
 import { Staff } from './staff.ts'
 
+declare const __HOME__: string
+/** Where a visitor can open this same file later: the address it came from, or the one it was built for. */
+const HOME = location.protocol === 'https:' ? location.origin + location.pathname : typeof __HOME__ === 'string' ? __HOME__ : ''
 const VOLUME = 'no-you-go volume'
 const WIPED = 'no-you-go new board'
 
@@ -42,7 +45,9 @@ export async function openStage(app: Scope): Promise<void> {
     ears: speaker,
     lengths: lengths(),
     book: new Book(await Ledger.open('squads', isEntry), Date.now, { read: () => Number(localStorage.getItem(WIPED) ?? 0), write: (at) => localStorage.setItem(WIPED, String(at)) }),
-    seed: () => crypto.randomUUID(),
+    // Forty-eight bits: no two squads will ever share a minute, and it still fits into a code that a telephone can read.
+    seed: () => crypto.randomUUID().slice(-12),
+    home: HOME || undefined,
   }
   const { ledger } = booth.book
   app.every(30_000, () => void ledger.flush())

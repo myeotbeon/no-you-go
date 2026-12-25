@@ -4,15 +4,21 @@ import { forget } from '../stage/cel.ts'
 import face from '../stage/caprasimo.woff2?inline'
 import { H, W } from '../stage/stage.ts'
 
-/** What everything is drawn on: always 1920 by 1080, however big the screen behind it is. */
+/** How big the picture is that fills a window of this size. */
+export type Shape = (width: number, height: number) => readonly [number, number]
+
+/** What everything is drawn on: at a booth always 1920 by 1080, however big the screen behind it is. */
 export class Glass {
   readonly canvas: HTMLCanvasElement
   readonly #ctx: CanvasRenderingContext2D
+  readonly #shape: Shape
+  #size: readonly [number, number] = [W, H]
   #scale = 1
   #around = ''
 
-  private constructor(scope: Scope, canvas: HTMLCanvasElement) {
+  private constructor(scope: Scope, canvas: HTMLCanvasElement, shape: Shape) {
     this.canvas = canvas
+    this.#shape = shape
     this.#ctx = canvas.getContext('2d', { alpha: false }) as CanvasRenderingContext2D
     this.#fit()
     scope.listen(window, 'resize', () => this.#fit())
@@ -20,16 +26,28 @@ export class Glass {
     scope.listen(canvas, 'contextrestored', forget)
   }
 
-  static async open(scope: Scope): Promise<Glass> {
+  static async open(scope: Scope, shape: Shape = () => [W, H]): Promise<Glass> {
     document.fonts.add(await new FontFace('Caprasimo', `url(${face})`).load())
     setFace('Caprasimo')
-    return new Glass(scope, document.querySelector('canvas') as HTMLCanvasElement)
+    return new Glass(scope, document.querySelector('canvas') as HTMLCanvasElement, shape)
   }
 
   /** The pen, back at the top left corner. */
   get pen(): CanvasRenderingContext2D {
     this.#ctx.setTransform(this.#scale, 0, 0, this.#scale, 0, 0)
     return this.#ctx
+  }
+
+  get size(): readonly [number, number] {
+    return this.#size
+  }
+
+  /** Where on the picture a finger is. */
+  under({ clientX, clientY }: { clientX: number; clientY: number }): readonly [number, number] {
+    const [w, h] = this.#size
+    const { left, top, width, height } = this.canvas.getBoundingClientRect()
+    const scale = Math.min(width / w, height / h)
+    return [(clientX - left - (width - w * scale) / 2) / scale, (clientY - top - (height - h * scale) / 2) / scale]
   }
 
   /** Not every screen is 16 by 9. The picture goes on as far as the glass does. */
@@ -40,9 +58,10 @@ export class Glass {
 
   #fit(): void {
     // Sharper than the picture was drawn is only slower.
-    this.#scale = Math.min(1.25, Math.min(innerWidth / W, innerHeight / H) * devicePixelRatio)
-    this.canvas.width = Math.round(W * this.#scale)
-    this.canvas.height = Math.round(H * this.#scale)
+    const [w, h] = (this.#size = this.#shape(innerWidth, innerHeight))
+    this.#scale = Math.min(1.25, Math.min(innerWidth / w, innerHeight / h) * devicePixelRatio)
+    this.canvas.width = Math.round(w * this.#scale)
+    this.canvas.height = Math.round(h * this.#scale)
   }
 }
 

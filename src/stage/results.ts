@@ -28,13 +28,13 @@ const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five']
 /** From here on a held key means "again". */
 export const RESULTS_READY = 4200
 /** ...and when nobody has pressed one, this is where the title comes back, ms. */
-export const RESULTS_STAY = 19_000
+export const RESULTS_STAY = 26_000
 /** The desk signs are turned over one after the other. */
 const VERDICTS_FROM = 2500
 const VERDICT = 250
 
 /** What the five of them do while the result is up. It is the same on both screens. */
-export function pose(stage: Stage, r: Results, t: number, now: number): void {
+export function pose(stage: Stage, r: Pick<Results, 'height' | 'first' | 'better' | 'verdicts'>, t: number, now: number): void {
   stage.height = r.height
   stage.cards = stage.altimeter = stage.checking = false
   stage.room = 236
@@ -74,9 +74,8 @@ export function fitting(ctx: CanvasRenderingContext2D, text: string, size: numbe
   return Math.min(size, (size * width) / ctx.measureText(text).width)
 }
 
-/** Something that was a ball a moment ago. Leaves the pen in the middle of the sheet. */
-export function paper(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, tilt: number, seed: number, take: number, colour = PAPER): void {
-  dots ??= halftone(300, 11, '#8d8577', 1.25)
+/** A sheet of paper, without its line. Leaves the pen in the middle of it. */
+export function sheet(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, tilt: number, colour = PAPER): Line {
   ctx.translate(x, y)
   ctx.rotate(tilt)
   const edge: Line = curve([[-w / 2, -h / 2 + 5, 1], [-w * 0.2, -h / 2 - 5], [w * 0.22, -h / 2 + 4], [w / 2, -h / 2 - 3, 1], [w / 2 - 6, -h * 0.1], [w / 2 + 3, h / 2 - 4, 1], [w * 0.14, h / 2 + 5], [-w * 0.24, h / 2 - 3], [-w / 2 - 3, h / 2 + 3, 1], [-w / 2 + 5, h * 0.08]], true, 12)
@@ -86,6 +85,13 @@ export function paper(ctx: CanvasRenderingContext2D, x: number, y: number, w: nu
   trace(ctx, edge)
   ctx.stroke()
   fill(ctx, edge, colour)
+  return edge
+}
+
+/** Something that was a ball a moment ago. Leaves the pen in the middle as well. */
+export function paper(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, tilt: number, seed: number, take: number, colour = PAPER): void {
+  dots ??= halftone(300, 11, '#8d8577', 1.25)
+  const edge = sheet(ctx, x, y, w, h, tilt, colour)
   ctx.save()
   trace(ctx, edge)
   ctx.clip()

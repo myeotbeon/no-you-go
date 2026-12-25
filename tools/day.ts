@@ -4,6 +4,7 @@ import { DEAF } from '../src/show/booth.ts'
 import { Book, type Entry, isEntry } from '../src/show/book.ts'
 import { Show } from '../src/show/show.ts'
 import { lengths } from '../src/sound/lines.ts'
+import { RESULTS_STAY } from '../src/stage/results.ts'
 import { Stage } from '../src/stage/stage.ts'
 import { Bot, KEYS } from './bot.ts'
 
@@ -35,7 +36,7 @@ export async function day(sessions: number, seed = 'day', from = new Date().setH
         scenes++
       }
     }
-    now += 19_500
+    now += RESULTS_STAY + 500
     show.tick(now)
     show.tick(now + 17)
   }
