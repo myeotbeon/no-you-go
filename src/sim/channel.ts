@@ -202,6 +202,11 @@ export class Channel {
     return this.#talks.flatMap((talk, seat) => (talk ? [seat] : []))
   }
 
+  /** The plug has been pulled. Whoever goes on holding is on the air again when this is over. */
+  muted(seat: Seat): boolean {
+    return this.#now < (this.#mutedUntil[seat] ?? 0)
+  }
+
   /** How long this person has had their key down, ms; 0 if they have not. */
   holding(seat: Seat): number {
     const since = this.#held[seat] ?? null
@@ -503,7 +508,7 @@ export class Channel {
   #start(seat: Seat): void {
     const at = this.#now
     if (this.#talks[seat]) return
-    if (at < (this.#mutedUntil[seat] ?? 0)) return this.#say({ at, kind: 'muted', seat, until: this.#mutedUntil[seat] ?? at })
+    if (this.muted(seat)) return this.#say({ at, kind: 'muted', seat, until: this.#mutedUntil[seat] ?? at })
     const call = this.#hands[seat]?.[0]
     if (!call) return
     this.#plan[seat] = (this.#plan[seat] ?? 0) + 1

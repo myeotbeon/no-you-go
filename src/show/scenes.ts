@@ -500,7 +500,7 @@ export class Play extends OnAir {
     const spent = now - this.#last
     this.#last = now
     for (const [seat, fingers] of this.#down) {
-      const stuck = fingers.size > 0 && !this.channel.talking(seat) && this.channel.hand(seat).length > 0
+      const stuck = fingers.size > 0 && !this.channel.talking(seat) && !this.channel.muted(seat) && this.channel.hand(seat).length > 0
       const before = this.#stuck.get(seat) ?? 0
       this.#stuck.set(seat, stuck ? before + spent : 0)
       if (!stuck || before < STUCK_AFTER) continue
@@ -545,8 +545,8 @@ export class Result extends OnAir {
   readonly #cues: [number, Cue][]
   /** everybody who is holding a key, the first one first */
   readonly #held = new Map<string, { button: Button; at: number }>()
-  /** the key of somebody who played alone */
-  readonly #solo: string | undefined
+  /** the keys of those this is about */
+  readonly #keys: ReadonlySet<string | undefined>
   readonly #stays: Seat | null
 
   constructor(booth: Booth, take: Take, people: number, report: Report, now: number) {
@@ -555,7 +555,7 @@ export class Result extends OnAir {
     this.#from = now
     const box = withoutYou(take, NINE, newScript(booth.lengths))
     const name = squadName(rng(`${take.seed}/name`))
-    this.#solo = take.seats.filter((sitting) => sitting.person).length === 1 ? take.seats.find((sitting) => sitting.person)?.key : undefined
+    this.#keys = new Set(stage.chairs.flatMap((chair) => (chair?.person ? [chair.key] : [])))
     this.#stays = lesson(report, take.seats)
     const table = tableOf(people)
     const rank = book.rank(report.height, table)
@@ -605,9 +605,12 @@ export class Result extends OnAir {
       this.booth.ears.cue(cue[1], this.#from + cue[0], this.results.height)
       this.#cues.shift()
     }
-    const [again, ...friends] = this.#held.values()
-    if (again && now - again.at > 450) this.leave(now, () => new Join(this.booth, again.button, now, { again: again.button.label === this.#solo && friends.length === 0, friends: friends.map((f) => f.button), stays: this.#stays }))
-    else if (now > this.#from + RESULTS_STAY) this.leave(now, () => new Title(this.booth, now))
+    const [first, ...friends] = this.#held.values()
+    if (first && now - first.at > 450) {
+      // A key that nobody had: the last squad has got up, and all of this was about somebody else.
+      const same = this.#keys.has(first.button.label)
+      this.leave(now, () => new Join(this.booth, first.button, now, { again: same && this.#keys.size === 1 && friends.length === 0, friends: friends.map((f) => f.button), stays: same ? this.#stays : null }))
+    } else if (now > this.#from + RESULTS_STAY) this.leave(now, () => new Title(this.booth, now))
   }
 
   override draw(ctx: CanvasRenderingContext2D, now: number): void {
