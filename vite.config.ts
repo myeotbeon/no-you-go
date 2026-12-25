@@ -1,11 +1,15 @@
 import { createHash } from 'node:crypto'
 import { globSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { defineConfig } from 'vitest/config'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 
 /** A take can only be played again by the rules it was played with, and a number only be read the way it was written. So a build is named after both. */
+const here = import.meta.dirname
+const files = globSync(['src/sim/*.ts', 'src/sound/{lines,mouth,phones,words}.ts', 'src/kernel/rng.ts', 'src/home/number.ts'], { cwd: here }).sort()
+if (files.length === 0) throw new Error('There are no rules to name the build after.')
 const rules = createHash('sha256')
-for (const file of globSync(['src/sim/*.ts', 'src/sound/{lines,mouth,phones,words}.ts', 'src/kernel/rng.ts', 'src/home/number.ts']).sort()) rules.update(readFileSync(file, 'utf8').replaceAll('\r\n', '\n'))
+for (const file of files) rules.update(readFileSync(join(here, file), 'utf8').replaceAll('\r\n', '\n'))
 
 export const BUILD = rules.digest('hex').slice(0, 8)
 
@@ -18,7 +22,7 @@ export default defineConfig({
     __HOME__: JSON.stringify(process.env.NO_YOU_GO_HOME ?? ''),
   },
   plugins: [viteSingleFile()],
-  // The booth runs in Chrome or Edge. What somebody takes home is opened by whatever is on their telephone.
+  // The booth runs in Chrome or Edge. What somebody takes home is opened by whatever is on their phone.
   // The polyfill would only bring a fetch() into a file that has nothing to fetch.
   build: { target: ['chrome130', 'safari17', 'firefox128'], chunkSizeWarningLimit: 2000, modulePreload: { polyfill: false } },
   // Some of the tests play whole evenings. A slow laptop may take its time.
