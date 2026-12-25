@@ -1,0 +1,18 @@
+.staff{border:6px solid #17120f;border-radius:4px;outline:12px solid #fffdf6;background:#fffdf6;color:#17120f;font:17px/1.45 system-ui,sans-serif;padding:26px 32px;width:min(980px,86vw);max-height:88vh;overflow:auto;cursor:auto;user-select:text;-webkit-user-select:text}
+.staff::backdrop{background:#17120fb8}
+.staff h1{font:400 40px Caprasimo,serif;margin:0 0 4px}
+.staff h2{font:400 23px Caprasimo,serif;margin:24px 0 8px}
+.staff p{margin:0 0 10px;color:#5d5138}
+.staff dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 22px;margin:0}
+.staff dt{font-weight:600}
+.staff dd{margin:0}
+.staff dd.bad{color:#c81f0e;font-weight:600}
+.staff .row{display:flex;flex-wrap:wrap;gap:10px}
+.staff button{font:inherit;font-weight:600;color:#17120f;background:#ffcf0f;border:3px solid #17120f;border-radius:4px;padding:8px 14px;cursor:pointer}
+.staff button:hover{background:#ffe064}
+.staff button:focus-visible{outline:4px solid #2257f0;outline-offset:2px}
+.staff button.plain{background:#fffdf6}
+.staff input[type=range]{width:220px;accent-color:#17120f;vertical-align:middle}
+.staff .hours{display:flex;align-items:flex-end;gap:6px;height:132px}
+.staff .hours div{flex:1;max-width:64px;text-align:center;font-size:14px}
+.staff .hours i{display:block;background:#2257f0;border:3px solid #17120f;border-bottom-width:5px}

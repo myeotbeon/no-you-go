@@ -1,0 +1,18 @@
+import { createHash } from 'node:crypto'
+import { globSync, readFileSync } from 'node:fs'
+import { defineConfig } from 'vitest/config'
+import { viteSingleFile } from 'vite-plugin-singlefile'
+
+/** A take can only be played again by the rules it was played with, so a build is named after its rules. */
+const rules = createHash('sha256')
+for (const file of globSync(['src/sim/*.ts', 'src/sound/{lines,mouth,phones,words}.ts', 'src/kernel/rng.ts']).sort()) rules.update(readFileSync(file, 'utf8').replaceAll('\r\n', '\n'))
+
+/** One file, no server, no network: the whole booth fits on a memory stick. */
+export default defineConfig({
+  base: './',
+  define: { __BUILD__: JSON.stringify(rules.digest('hex').slice(0, 8)) },
+  plugins: [viteSingleFile()],
+  build: { target: 'chrome130', chunkSizeWarningLimit: 2000 },
+  // Some of the tests play whole evenings. A slow laptop may take its time.
+  test: { testTimeout: 60_000 },
+})

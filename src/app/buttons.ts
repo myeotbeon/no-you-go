@@ -1,0 +1,132 @@
+import type { Scope } from '../kernel/scope.ts'
+import type { Button } from '../show/booth.ts'
+import { SEAT_X, W } from '../stage/stage.ts'
+
+export interface Hands {
+  press(button: Button, at: number): void
+  release(id: string, at: number): void
+  /** somebody has tried one of the keys that cannot be anybody's */
+  dud?(at: number): void
+}
+
+/** Keys that Windows or the browser wants for itself. Five times Shift opens a window, and then the booth is closed. */
+const NOT_YOURS = /^(Shift|Control|Alt|Meta|OS|F\d|Escape|Tab|CapsLock|NumLock|ScrollLock|PrintScreen|Pause|ContextMenu|Fn|Power|Audio|Media|Browser|Launch|Lang|Convert|NonConvert|KanaMode)/
+
+const ROWS = [
+  ['Backquote', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal', 'Backspace'],
+  ['Tab', 'KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'BracketLeft', 'BracketRight', 'Backslash'],
+  ['CapsLock', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote', 'Enter'],
+  ['ShiftLeft', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash', 'ShiftRight'],
+]
+const NAMED: Record<string, string> = { Space: 'SPACE', Enter: 'ENTER', Backspace: 'BACK', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', ArrowUp: 'UP', ArrowDown: 'DOWN', Delete: 'DEL', Insert: 'INS', Home: 'HOME', End: 'END', PageUp: 'PG UP', PageDown: 'PG DN', NumpadEnter: 'ENTER', NumpadAdd: '+', NumpadSubtract: '-', NumpadMultiply: '*', NumpadDivide: '/', NumpadDecimal: '.' }
+
+/** Where a key lies, 0 left to 1 right, so that people sit the way they stand. */
+export function place(code: string): number {
+  if (code === 'Space') return 0.3
+  for (const row of ROWS) {
+    const i = row.indexOf(code)
+    if (i >= 0) return (0.66 * (i + 0.5)) / row.length
+  }
+  return code.startsWith('Numpad') ? 0.92 : 0.77
+}
+
+export function label(code: string, key: string): string {
+  if (NAMED[code]) return NAMED[code]
+  if (/^[!-~]$/.test(key)) return key.toUpperCase()
+  // Another alphabet is switched on: fall back to what is printed on most keyboards.
+  return code.replace(/^(Key|Digit|Numpad)/, '').toUpperCase().slice(0, 6)
+}
+
+/** Passes everything on once: no press without a release, no release without a press. */
+class Grip implements Hands {
+  readonly #hands: Hands
+  readonly #held = new Set<string>()
+  constructor(hands: Hands) {
+    this.#hands = hands
+  }
+  press(button: Button, at: number): void {
+    if (this.#held.has(button.id)) return
+    this.#held.add(button.id)
+    this.#hands.press(button, at)
+  }
+  release(id: string, at: number): void {
+    if (this.#held.delete(id)) this.#hands.release(id, at)
+  }
+  letGo(at: number): void {
+    for (const id of [...this.#held]) this.release(id, at)
+  }
+}
+
+const windowIs = (mode: 'browser' | 'fullscreen'): boolean => matchMedia(`(display-mode: ${mode})`).matches
+
+/** Times come from the event itself, not from when we got round to it: a hundredth of a second is the difference between first and sorry. */
+export function listenToKeys(scope: Scope, hands: Hands): void {
+  const grip = new Grip(hands)
+  const letGo = (): void => grip.letGo(performance.now())
+  scope.listen<KeyboardEvent>(window, 'keydown', (e) => {
+    const dud = NOT_YOURS.test(e.code) || e.code === ''
+    const tab = windowIs('browser')
+    // A tab belongs to the browser as well, and its shortcuts stay what they are. A window of its own is the booth:
+    // nothing that a visitor leans on may print it, close it, or take the keys away from the other four.
+    const forTab = tab && (dud || e.ctrlKey || e.metaKey || e.altKey)
+    // Only the staff can still close their panel, close the game, and make it fill the screen again.
+    const forStaff = e.code === 'Escape' || (e.altKey && e.code === 'F4') || (e.metaKey && e.code === 'KeyQ') || (e.code === 'F11' && !windowIs('fullscreen'))
+    if (!forStaff && !forTab) e.preventDefault()
+    // One hand on Ctrl does not silence the others. Command is different: until it is up, a Mac tells nobody which keys have gone up.
+    if (e.repeat || e.metaKey) return
+    if (!dud) grip.press({ id: `key:${e.code}`, label: label(e.code, e.key), x: place(e.code) }, e.timeStamp)
+    else if (!tab || !/^(F\d|PrintScreen)/.test(e.code)) hands.dud?.(e.timeStamp)
+  })
+  scope.listen<KeyboardEvent>(window, 'keyup', (e) => grip.release(`key:${e.code}`, e.timeStamp))
+  // A key that goes up while another window is in front never tells us.
+  scope.listen(window, 'blur', letGo)
+  scope.listen(window, 'pagehide', letGo)
+  scope.listen(document, 'visibilitychange', () => {
+    if (document.hidden) letGo()
+  })
+}
+
+/** A finger or a mouse on a chair. */
+export function listenToFingers(scope: Scope, canvas: HTMLCanvasElement, hands: Hands): void {
+  const grip = new Grip(hands)
+  const fingers = new Map<number, string>()
+  let inFrontAt = -Infinity
+  scope.listen(window, 'focus', () => (inFrontAt = performance.now()))
+  scope.listen<PointerEvent>(canvas, 'pointerdown', (e) => {
+    // The click that brings the window to the front is not somebody who wants to play.
+    if (e.pointerType === 'mouse' && (e.button !== 0 || e.timeStamp - inFrontAt < 300)) return
+    e.preventDefault()
+    const box = canvas.getBoundingClientRect()
+    const x = ((e.clientX - box.left) / box.width) * W
+    const seat = SEAT_X.reduce((best, sx, i) => (Math.abs(sx - x) < Math.abs((SEAT_X[best] as number) - x) ? i : best), 0)
+    const id = e.pointerType === 'mouse' ? 'mouse' : `touch:${seat}`
+    fingers.set(e.pointerId, id)
+    grip.press({ id, label: e.pointerType === 'mouse' ? 'CLICK' : 'TOUCH', x: seat / 4 }, e.timeStamp)
+  })
+  const lift = (e: PointerEvent): void => {
+    const id = fingers.get(e.pointerId)
+    if (!id) return
+    fingers.delete(e.pointerId)
+    grip.release(id, e.timeStamp)
+  }
+  scope.listen<PointerEvent>(window, 'pointerup', lift)
+  scope.listen<PointerEvent>(window, 'pointercancel', lift)
+}
+
+const PAD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT']
+
+/** What is pressed on one pad right now. Every button is somebody: most of the time it is not a pad at all, but a box with five big buttons on a table. */
+export const pressed = ({ index, mapping, buttons }: Pick<Gamepad, 'index' | 'mapping' | 'buttons'>): Button[] =>
+  buttons.flatMap((b, i) => (b.pressed ? [{ id: `pad:${index}:${i}`, label: (mapping === 'standard' && PAD[i]) || `B${i + 1}`, x: 0.9 + i / 200 }] : []))
+
+/** Pads do not send events; somebody has to look, once a frame. */
+export function watchPads(hands: Hands): () => void {
+  const grip = new Grip(hands)
+  let before: string[] = []
+  return () => {
+    const now = [...(navigator.getGamepads?.() ?? [])].flatMap((pad) => (pad ? pressed(pad) : []))
+    for (const button of now) grip.press(button, performance.now())
+    for (const id of before) if (!now.some((button) => button.id === id)) grip.release(id, performance.now())
+    before = now.map((button) => button.id)
+  }
+}

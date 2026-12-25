@@ -1,0 +1,617 @@
+import { rng } from '../kernel/rng.ts'
+import { castFour, type Name, NAMES } from '../sim/cast.ts'
+import { Channel, type Moment, type Script, type Seat, type Sitting } from '../sim/channel.ts'
+import { advice, lesson, type Report, Reporter, squadName, verdicts } from '../sim/report.ts'
+import { hello, newScript, textOf } from '../sim/script.ts'
+import { type Press, type Take, withoutYou } from '../sim/take.ts'
+import { NINE } from '../sim/waves.ts'
+import { drawInvite, drawResults, pose, type Results, RESULTS_READY, RESULTS_STAY } from '../stage/results.ts'
+import type { Chair } from '../stage/stage.ts'
+import { type Book, printed, type Table, tableOf } from './book.ts'
+import type { Booth, Button, Cue, Live, Scene } from './booth.ts'
+import { Coach } from './coach.ts'
+
+declare const __BUILD__: string
+/** A take can only be played again by the rules it was played with. */
+export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev'
+
+const MIDDLE: Seat = 2
+const EVERY_SEAT: readonly Seat[] = [0, 1, 2, 3, 4]
+/** how loud the booth talks to itself */
+const ASIDE = 0.25
+
+/** What every scene does with what happens on the channel: show it, and let it be heard. */
+abstract class OnAir implements Scene {
+  abstract readonly name: Scene['name']
+  abstract readonly channel: Channel
+  protected readonly booth: Booth
+  #next: Scene | null = null
+
+  constructor(booth: Booth) {
+    this.booth = booth
+  }
+
+  press(_: Button, __: number): void {}
+  release(_: string, __: number): void {}
+  abstract tick(now: number): void
+
+  get next(): Scene | null {
+    return this.#next
+  }
+
+  /** a session that is being played right now */
+  get live(): Live | null {
+    return null
+  }
+
+  protected air(now: number): Moment[] {
+    const { stage, ears } = this.booth
+    const moments = this.channel.advance(now)
+    for (const moment of moments) {
+      stage.handle(moment, this.channel)
+      ears.hear(moment, this.channel, (seat) => stage.chairs[seat]?.who)
+    }
+    return moments
+  }
+
+  draw(_: CanvasRenderingContext2D, __: number): void {}
+
+  /** Every scene builds the next one itself. Voices do not carry over. */
+  protected leave(at: number, next: () => Scene): void {
+    if (this.#next) return
+    this.booth.ears.silence(at)
+    this.#next = next()
+  }
+}
+
+const everybody = (chairs: readonly (Chair | null)[], spare: Name): Sitting[] => chairs.map((chair) => ({ who: chair?.who ?? spare, person: true }))
+
+/** Two of them start at the same moment. That is the name of the game, and all of its rules. */
+export class Title extends OnAir {
+  readonly name = 'title'
+  readonly channel: Channel
+  readonly #from: number
+  readonly #spare: Name
+  #act = 0
+
+  constructor(booth: Booth, now: number) {
+    super(booth)
+    const { stage } = booth
+    const seed = booth.seed()
+    const four = castFour(rng(seed))
+    // Whoever says the title stands up a little, and Essay is so tall that it would hide its eyes.
+    const tall = four.indexOf('essay')
+    if (tall === 1 || tall === 2) four.push(...four.splice(tall, 1))
+    this.#spare = NAMES.find((n) => !four.includes(n)) as Name
+    this.#from = now
+    stage.clear()
+    stage.hush()
+    stage.checking = false
+    booth.ears.volume(ASIDE, now)
+    stage.room = 0
+    stage.height = 0
+    stage.cards = stage.altimeter = false
+    for (const seat of EVERY_SEAT) stage.sit(seat, seat === MIDDLE ? null : { who: four[seat < MIDDLE ? seat : seat - 1] as Name, person: false })
+    const lines: Script = (who, urgent, r) => {
+      const seat = stage.chairs.findIndex((chair) => chair?.who === who)
+      return seat === 1 || seat === 3 ? { line: seat === 1 ? 'title-0' : 'title-1', ms: 60_000 } : hello(booth.lengths)(who, urgent, r)
+    }
+    this.channel = new Channel(everybody(stage.chairs, this.#spare), [], lines, seed, now)
+  }
+
+  override press(button: Button, at: number): void {
+    this.leave(at, () => new Join(this.booth, button, at))
+  }
+
+  tick(now: number): void {
+    const { stage } = this.booth
+    const t = now - this.#from
+    const acts: [number, () => void][] = [
+      [700, () => {
+        stage.title = true
+        this.channel.down(1, now)
+        this.channel.down(3, now + 40)
+      }],
+      [1700, () => stage.tell('Five teammates. One voice channel.', now, 2700)],
+      [4600, () => stage.tell('One to five of you. One key each.', now, 2700)],
+      [7400, () => {
+        this.channel.up(1, now)
+        this.channel.up(3, now + 90)
+      }],
+      [7600, () => (stage.title = false)],
+    ]
+    for (let act = acts[this.#act]; act && t >= act[0]; act = acts[++this.#act]) act[1]()
+    this.air(now)
+    if (t > 8700) this.leave(now, () => new Demo(this.booth, now, this.#spare))
+  }
+}
+
+/** Twelve seconds of somebody else playing, for whoever is standing behind and wondering. */
+export class Demo extends OnAir {
+  readonly name = 'demo'
+  readonly channel: Channel
+  #holding = false
+  #goAt = Infinity
+  #letGoAt = Infinity
+  #lesson = 0
+  readonly #breathing = new Set<Seat>()
+
+  constructor(booth: Booth, now: number, spare: Name) {
+    super(booth)
+    const { stage } = booth
+    stage.clear()
+    stage.hush()
+    stage.sit(MIDDLE, { who: spare, person: true, key: 'ANY KEY' })
+    stage.cards = stage.altimeter = true
+    stage.height = null
+    this.channel = new Channel(stage.chairs as Chair[], [NINE[2], NINE[4]] as (typeof NINE)[number][], newScript(booth.lengths), booth.seed(), now)
+  }
+
+  override press(button: Button, at: number): void {
+    this.leave(at, () => new Join(this.booth, button, at))
+  }
+
+  tick(now: number): void {
+    const { stage } = this.booth
+    const me = this.channel
+    if (this.#holding && now >= this.#letGoAt) {
+      me.up(MIDDLE, now)
+      this.#holding = false
+      this.#letGoAt = Infinity
+      stage.tell('Let go, and they can go.', now)
+    } else if (!this.#holding && now >= this.#goAt && me.hand(MIDDLE).length > 0) {
+      me.down(MIDDLE, now)
+      this.#holding = true
+      this.#goAt = Infinity
+    }
+    for (const m of this.air(now)) {
+      if (m.kind === 'inhale') this.#breathing.add(m.seat)
+      if (m.kind === 'talk' || m.kind === 'swallow') this.#breathing.delete(m.seat)
+      if ((m.kind === 'heard' || m.kind === 'lost') && m.seat === MIDDLE) this.#holding = false
+      // First it does what everybody does first. Then it does it right.
+      if (m.kind === 'talk' && m.seat !== MIDDLE && this.#lesson === 0 && me.hand(MIDDLE).length > 0) {
+        this.#lesson = 1
+        this.#goAt = now + 260
+      }
+      if (m.kind === 'talk' && m.seat === MIDDLE && this.#lesson === 2) {
+        this.#lesson = 3
+        stage.tell('Hold your key to talk.', now)
+      }
+      if (m.kind === 'cross' && m.seats.includes(MIDDLE)) {
+        if (this.#lesson === 1) {
+          this.#lesson = 2
+          stage.tell('Two at once? Nobody hears either.', now, 2400, 'bad')
+          this.#letGoAt = now + 1700
+        } else this.#letGoAt = now + 260
+      }
+      if (this.#lesson !== 0 && (m.kind === 'clear' || m.kind === 'swallow' || m.kind === 'deal') && me.talkers.length === 0 && this.#breathing.size === 0) this.#goAt = now + 240
+      if (m.kind === 'inhale' && m.seat !== MIDDLE && !this.#holding) this.#goAt = Infinity
+    }
+    if (me.done) this.leave(now, () => new Title(this.booth, now))
+  }
+
+  /** Without this it looks as if somebody else is already playing. */
+  override draw(ctx: CanvasRenderingContext2D, now: number): void {
+    drawInvite(ctx, 'No, You Go. Hold any key to play.', now, 0)
+  }
+}
+
+/** Somebody pressed something. They have a chair now, and a few seconds to bring their friends. */
+export class Join extends OnAir {
+  readonly name = 'join'
+  readonly channel: Channel
+  readonly #owners = new Map<string, { seat: Seat; x: number }>()
+  readonly #held = new Set<string>()
+  #from: number
+  #until: number
+  #heard = false
+  /** the same person with the same key: they know all this */
+  readonly #again: boolean
+
+  /**
+   * @param friends everybody else who is already holding a key
+   * @param stays the seat of a teammate they have just been told something about
+   */
+  constructor(booth: Booth, first: Button, at: number, { again = false, friends = [], stays = null }: { again?: boolean; friends?: readonly Button[]; stays?: Seat | null } = {}) {
+    super(booth)
+    this.#again = again
+    const { stage } = booth
+    const seed = booth.seed()
+    let old: Name | undefined
+    const taken = stage.chairs.flatMap((chair) => (chair ? [chair.who] : []))
+    if (new Set(taken).size < 4 || stage.chairs.some((chair) => chair?.person && chair.key !== 'ANY KEY')) {
+      // After a session: a new table, except for the one they have something to try out on.
+      old = stays === null ? undefined : stage.chairs[stays]?.who
+      const fresh = castFour(rng(seed)).filter((who) => who !== old)
+      for (const seat of EVERY_SEAT) if (seat !== MIDDLE) stage.sit(seat, { who: seat === stays && old ? old : (fresh.pop() as Name), person: false })
+      stage.sit(MIDDLE, null)
+    }
+    stage.clear()
+    stage.title = false
+    stage.room = 0
+    stage.height = 0
+    stage.cards = stage.altimeter = false
+    const sitting = stage.chairs.map((chair) => chair?.who)
+    const spare = stage.chairs[MIDDLE]?.who ?? (rng(seed).shuffle(NAMES).find((n) => !sitting.includes(n)) as Name)
+    stage.sit(MIDDLE, { who: spare, person: false })
+    this.channel = new Channel(everybody(stage.chairs, spare), [], hello(booth.lengths), seed, at)
+    this.#from = at
+    this.#until = at + 7000
+    booth.ears.volume(1, at)
+    this.#claim(first, MIDDLE, at)
+    this.press(first, at)
+    if (old) stage.tell(`${old.charAt(0).toUpperCase()}${old.slice(1)} stayed. Try it on them.`, at, 3000)
+    else if (!again) stage.tell('Keep holding until the last word.', at, 3000)
+    for (const friend of friends) this.press(friend, at)
+  }
+
+  #claim(button: Button, seat: Seat, at: number): void {
+    const { stage, ears } = this.booth
+    this.#owners.set(button.id, { seat, x: button.x })
+    stage.sit(seat, { who: (stage.chairs[seat] as Chair).who, person: true, key: button.label })
+    ears.cue('sit', at)
+  }
+
+  /** People sit the way their fingers lie on the keyboard, as far as the free chairs allow it. */
+  #seatFor(x: number): Seat | null {
+    const { chairs } = this.booth.stage
+    const free = EVERY_SEAT.filter((seat) => !chairs[seat]?.person)
+    const wrong = (seat: Seat): number => [...this.#owners.values()].filter((o) => (o.x - x) * (o.seat - seat) < 0).length
+    return free.sort((a, b) => wrong(a) - wrong(b) || Math.abs(a - MIDDLE) - Math.abs(b - MIDDLE))[0] ?? null
+  }
+
+  override press(button: Button, at: number): void {
+    if (!this.#owners.has(button.id)) {
+      const seat = this.#seatFor(button.x)
+      if (seat === null) return
+      this.#claim(button, seat, at)
+      this.#until = Math.max(this.#until, at + 3200)
+      this.booth.stage.tell(`${this.#owners.size} of you. Anybody else?`, at, 3000)
+    }
+    this.#held.add(button.id)
+    this.channel.down((this.#owners.get(button.id) as { seat: Seat }).seat, at)
+  }
+
+  override release(id: string, at: number): void {
+    this.#held.delete(id)
+    const owner = this.#owners.get(id)
+    if (owner) this.channel.up(owner.seat, at)
+  }
+
+  tick(now: number): void {
+    const { stage } = this.booth
+    for (const m of this.air(now)) {
+      if (m.kind === 'cross') stage.tell('Two at once? Nobody hears either.', now, 1800, 'bad')
+      if (m.kind === 'stop' && !m.over && !this.#heard) stage.tell('Hold it until the last word.', now, 2200, 'bad')
+      if (m.kind === 'heard' && !this.#heard) {
+        this.#heard = true
+        this.#until = Math.min(this.#until, now + (this.#again ? 1200 : 3600))
+        stage.tell('Heard! Got friends? One key each.', now, 3600, 'good')
+      }
+    }
+    stage.clock(this.#from, this.#until)
+    if (now < this.#until) return
+    const owners = new Map([...this.#owners].map(([id, o]) => [id, o.seat]))
+    const alone = this.#again && owners.size === 1
+    this.leave(now, () => (alone ? new Play(this.booth, owners, this.#held, new Set(owners.values()), now) : new Check(this.booth, owners, this.#held, now)))
+  }
+}
+
+/** Everybody talks at the same time, once, on purpose. Nobody has to be told the rule after that. It is a roll call as well. */
+export class Check extends OnAir {
+  readonly name = 'check'
+  readonly channel: Channel
+  readonly #owners: ReadonlyMap<string, Seat>
+  readonly #held: Set<string>
+  readonly #from: number
+  readonly #take: Take
+  #loudAt = Infinity
+  #over = Infinity
+  /** who has answered */
+  readonly #here = new Set<Seat>()
+
+  constructor(booth: Booth, owners: ReadonlyMap<string, Seat>, held: ReadonlySet<string>, now: number) {
+    super(booth)
+    this.#owners = owners
+    this.#held = new Set(held)
+    this.#from = Math.round(now)
+    const { stage } = booth
+    stage.clear()
+    stage.checking = true
+    // The teammates have keys as well, this once. Somebody has to tell them when.
+    this.#take = { seed: booth.seed(), seats: everybody(stage.chairs, 'um'), presses: [] }
+    this.channel = new Channel(this.#take.seats, [], hello(booth.lengths), this.#take.seed, this.#from)
+    for (const id of held) this.press({ id, label: '', x: 0 }, now)
+    stage.tell(owners.size === 1 ? 'Mic check! All at once. Hold!' : 'Mic check! Everybody hold!', now, 9000)
+    booth.ears.cue('ready', now)
+  }
+
+  override get live(): Live {
+    return { take: this.#take, from: this.#from, people: this.#owners.size, check: true }
+  }
+
+  #key(seat: Seat, what: 1 | 0, at: number): void {
+    this.#take.presses.push([Math.max(Math.round(at), this.channel.now) - this.#from, seat, what])
+    if (what === 1) this.channel.down(seat, at)
+    else this.channel.up(seat, at)
+  }
+
+  override press({ id }: Button, at: number): void {
+    const seat = this.#owners.get(id) ?? (this.#owners.size === 1 ? [...this.#owners.values()][0] : undefined)
+    if (seat === undefined) return
+    // Also when the check is over already: the next scene takes over every key that is still down.
+    this.#held.add(id)
+    this.#here.add(seat)
+    if (this.#over === Infinity) this.#key(seat, 1, at)
+  }
+
+  override release(id: string, at: number): void {
+    this.#held.delete(id)
+    const seat = this.#owners.get(id) ?? (this.#owners.size === 1 ? [...this.#owners.values()][0] : undefined)
+    if (seat !== undefined && this.#over === Infinity) this.#key(seat, 0, at)
+  }
+
+  tick(now: number): void {
+    const { stage } = this.booth
+    const people = [...new Set(this.#owners.values())]
+    const holding = new Set([...this.#held].map((id) => this.#owners.get(id) ?? people[0]))
+    if (this.#loudAt === Infinity && (now > this.#from + 4200 || (now > this.#from + 500 && people.every((seat) => holding.has(seat))))) {
+      this.#loudAt = now
+      // Whoever was first has said their hello already. Once more, with everybody.
+      for (const seat of people) if (holding.has(seat)) this.#key(seat, 1, now)
+      EVERY_SEAT.filter((seat) => !people.includes(seat)).forEach((seat, i) => this.#key(seat, 1, now + 1 + i))
+    }
+    if (this.#over === Infinity && now > this.#loudAt + 1500) {
+      this.#over = now
+      for (const seat of EVERY_SEAT) this.#key(seat, 0, now)
+      stage.tell('One channel. One at a time.', now, 1700)
+    }
+    this.air(now)
+    if (now > this.#over + 1700) this.leave(now, () => new Play(this.booth, this.#owners, this.#held, this.#here, now))
+  }
+}
+
+/** Somebody who has had something to say for this long, and has not even tried, is at another booth by now. */
+const GONE_AFTER = 11_000
+/** ...and if somebody new holds a key, a chair is free much sooner. */
+const FREE_AFTER = 5000
+/** Holding a key for this long after the last word: they are waiting for more to come out. */
+const STUCK_AFTER = 700
+
+/** Nine clouds, about a minute. */
+export class Play extends OnAir {
+  readonly name = 'play'
+  readonly channel: Channel
+  readonly #owners: ReadonlyMap<string, Seat>
+  readonly #take: Take
+  readonly #from: number
+  readonly #reporter: Reporter
+  readonly #down = new Map<Seat, Set<string>>()
+  /** keys that came later, and the chairs they were given */
+  readonly #guests = new Map<string, Seat>()
+  /** how long each person could have said something and did not, ms */
+  readonly #idle = new Map<Seat, number>()
+  /** how long each of them has been holding a key that has nothing more to give, ms */
+  readonly #stuck = new Map<Seat, number>()
+  #last: number
+  readonly #coach: Coach
+  #endedAt = Infinity
+
+  /**
+   * @param held keys that are still down from before; nobody has to press again
+   * @param here seats that have answered the roll call
+   */
+  constructor(booth: Booth, owners: ReadonlyMap<string, Seat>, held: ReadonlySet<string>, here: ReadonlySet<Seat>, now: number) {
+    super(booth)
+    const { stage } = booth
+    this.#owners = owners
+    this.#from = Math.round(now)
+    this.#take = { seed: booth.seed(), seats: stage.chairs.map((chair) => ({ ...(chair as Chair) })), presses: [] }
+    this.#reporter = new Reporter(this.#take.seats, this.#from)
+    this.channel = new Channel(this.#take.seats, NINE, newScript(booth.lengths), this.#take.seed, this.#from)
+    for (const seat of owners.values()) this.#idle.set(seat, 0)
+    this.#last = now
+    stage.clear()
+    stage.hush()
+    stage.height = null
+    stage.cards = stage.altimeter = true
+    stage.checking = false
+    // A key that somebody brushed against while sitting down is not a friend. A teammate keeps the chair warm until it is pressed again.
+    if (here.size > 0) for (const seat of this.#idle.keys()) if (!here.has(seat)) this.#leave(seat, now)
+    const table = tableOf(this.#people)
+    stage.record = booth.book.board(table)[0]?.height ?? 0
+    stage.last = booth.book.last(table)?.height ?? 0
+    this.#coach = new Coach(stage, { last: stage.last })
+    for (const id of held) this.press({ id, label: '', x: 0 }, now)
+  }
+
+  override get live(): Live {
+    return { take: this.#take, from: this.#from, people: this.#people, check: false }
+  }
+
+  /** Everybody who is playing, or has played. */
+  get #people(): number {
+    const played = new Set(this.#take.presses.flatMap(([, seat, what]) => (what === 1 ? [seat] : [])))
+    return Math.max(1, [...this.#idle.keys()].filter((seat) => played.has(seat) || !this.channel.standingIn(seat)).length)
+  }
+
+  #leave(seat: Seat, now: number): void {
+    const { stage } = this.booth
+    this.#idle.set(seat, Math.max(GONE_AFTER, this.#idle.get(seat) ?? 0))
+    this.#log(now, seat, -1)
+    this.channel.standIn(seat, now)
+    stage.sit(seat, { ...(stage.chairs[seat] as Chair), away: true })
+  }
+
+  /** Somebody alone may use any key they like. A squad has one each. */
+  #seat(id: string): Seat | undefined {
+    return this.#owners.get(id) ?? this.#guests.get(id) ?? (this.#owners.size === 1 ? [...this.#owners.values()][0] : undefined)
+  }
+
+  /** A key nobody owns: somebody new, or somebody who has forgotten which one was theirs. They get the chair that has been quiet for the longest time. */
+  #welcome({ id, label }: Button): Seat | undefined {
+    const [longest] = [...this.#idle].filter(([, idle]) => idle > FREE_AFTER).sort((a, b) => b[1] - a[1])
+    if (!longest) return undefined
+    const { stage } = this.booth
+    const [seat] = longest
+    this.#guests.set(id, seat)
+    stage.sit(seat, { ...(stage.chairs[seat] as Chair), key: label })
+    return seat
+  }
+
+  #log(at: number, seat: Seat, what: Press[2]): void {
+    this.#take.presses.push([Math.max(Math.round(at), this.channel.now) - this.#from, seat, what])
+  }
+
+  override press(button: Button, at: number): void {
+    const { id } = button
+    const known = this.#seat(id)
+    // They have all gone, and here is somebody new. The key may well be the same one: most people start with Space.
+    // Silence alone does not prove it, though: two shy people can be quiet for half a minute.
+    const gone = [...this.#idle].every(([seat, idle]) => this.channel.standingIn(seat) || (known === undefined && idle > FREE_AFTER))
+    if (gone) return this.leave(at, () => new Join(this.booth, button, at))
+    const seat = known ?? this.#welcome(button)
+    if (seat === undefined) return
+    const fingers = this.#down.get(seat) ?? new Set()
+    this.#down.set(seat, fingers.add(id))
+    this.#idle.set(seat, 0)
+    const chair = this.booth.stage.chairs[seat] as Chair
+    if (chair.away) this.booth.stage.sit(seat, { ...chair, away: false })
+    if (fingers.size > 1) return
+    this.#log(at, seat, 1)
+    this.channel.down(seat, at)
+  }
+
+  override release(id: string, at: number): void {
+    const seat = this.#seat(id)
+    const fingers = seat === undefined ? undefined : this.#down.get(seat)
+    if (seat === undefined || !fingers?.delete(id) || fingers.size > 0) return
+    this.#log(at, seat, 0)
+    this.channel.up(seat, at)
+  }
+
+  tick(now: number): void {
+    const { stage } = this.booth
+    for (const m of this.air(now)) {
+      this.#reporter.note(m)
+      this.#coach.see(m, this.channel)
+      if (m.kind === 'end') this.#endedAt = now
+    }
+    const spent = now - this.#last
+    this.#last = now
+    for (const [seat, fingers] of this.#down) {
+      const stuck = fingers.size > 0 && !this.channel.talking(seat) && this.channel.hand(seat).length > 0
+      const before = this.#stuck.get(seat) ?? 0
+      this.#stuck.set(seat, stuck ? before + spent : 0)
+      if (!stuck || before < STUCK_AFTER) continue
+      this.#reporter.stuck(spent)
+      // Not all the time: the strip belongs to the others as well.
+      if ((before - STUCK_AFTER) % 3500 < spent) stage.tell('Let go, then hold again.', now, 1800, 'bad')
+    }
+    for (const [seat, before] of this.#idle) {
+      const waits = this.channel.hand(seat).length > 0 && !this.#down.get(seat)?.size
+      const idle = waits ? before + spent : before
+      this.#idle.set(seat, idle)
+      if (idle >= GONE_AFTER && !this.channel.standingIn(seat)) this.#leave(seat, now)
+    }
+    // Nobody left at the table: do not make the next visitor wait for the end.
+    if ([...this.#idle.values()].every((idle) => idle > GONE_AFTER + 5000)) return this.leave(now, () => new Title(this.booth, now))
+    if (now > this.#endedAt + 700) this.leave(now, () => new Result(this.booth, this.#take, this.#people, this.#reporter.close(this.channel.height), now))
+  }
+}
+
+const PLACES = ['th', 'st', 'nd', 'rd']
+const nth = (n: number): string => `${n}${(n % 100 > 10 && n % 100 < 14 ? undefined : PLACES[n % 10]) ?? 'th'}`
+const KIND = ['solo', 'small squad', 'full table'] as const
+
+/** How a squad did among its own kind. */
+export const placeOf = (rank: number, count: number, table: Table): string =>
+  count === 1 ? `First ${KIND[table]} today` : `${rank === 1 ? 'Best' : nth(rank)} of ${count} ${KIND[table]}s today`
+
+/** What it would take to stand one step higher. */
+export function wantsMore(height: number, table: Table, book: Book): string {
+  if (height > 8.999) return ''
+  const above = book.board(table).findLast((e) => printed(e.height) > printed(height))
+  const missing = (printed(above?.height ?? 9) - printed(height)).toFixed(1)
+  return above ? `${missing} more for ${nth(book.rank(above.height, table))}` : `${missing} more for cloud nine`
+}
+
+/** What they reached, what they never heard, and one thing to do differently. */
+export class Result extends OnAir {
+  readonly name = 'result'
+  readonly channel: Channel
+  readonly results: Results
+  readonly #from: number
+  readonly #cues: [number, Cue][]
+  /** everybody who is holding a key, the first one first */
+  readonly #held = new Map<string, { button: Button; at: number }>()
+  /** the key of somebody who played alone */
+  readonly #solo: string | undefined
+  readonly #stays: Seat | null
+
+  constructor(booth: Booth, take: Take, people: number, report: Report, now: number) {
+    super(booth)
+    const { stage, book } = booth
+    this.#from = now
+    const box = withoutYou(take, NINE, newScript(booth.lengths))
+    const name = squadName(rng(`${take.seed}/name`))
+    this.#solo = take.seats.filter((sitting) => sitting.person).length === 1 ? take.seats.find((sitting) => sitting.person)?.key : undefined
+    this.#stays = lesson(report, take.seats)
+    const table = tableOf(people)
+    const rank = book.rank(report.height, table)
+    const last = printed(book.last(table)?.height ?? 9)
+    const sign = (seat: Seat): string => {
+      const sitting = take.seats[seat] as Sitting
+      return sitting.person ? (people === 1 ? 'you' : `${stage.chairs[seat]?.key}`) : sitting.who.toUpperCase()
+    }
+    // Nobody needs to read "Look up!" twice.
+    const lost = report.lost.filter((call, i, all) => all.findIndex((c) => textOf(c.line) === textOf(call.line)) === i).slice(0, 4)
+    const papers = lost.slice(0, 3)
+    book.add({
+      build: BUILD, name, height: report.height, people, box, clashes: report.clashes, unheard: report.lost.length, worst: report.worst, politest: report.politest, take,
+      lost: lost.map((call) => ({ who: (take.seats[call.seat] as Sitting).who, line: textOf(call.line) })),
+    })
+    this.results = {
+      name, height: report.height, box, people,
+      place: placeOf(rank, book.board(table).length, table),
+      more: wantsMore(report.height, table, book),
+      first: rank === 1,
+      better: printed(report.height) > last,
+      papers: papers.map((call) => ({ text: textOf(call.line), sign: sign(call.seat), urgent: call.urgent })),
+      unheard: report.lost.length,
+      advice: advice(report, take.seats),
+      verdicts: verdicts(report, take.seats),
+    }
+    stage.hush()
+    pose(stage, this.results, 0, now)
+    this.channel = new Channel(everybody(stage.chairs, 'um'), [], hello(booth.lengths), take.seed, now)
+    const nine = report.height > 8.999
+    this.#cues = [[350, 'count'], ...papers.map((_, i): [number, Cue] => [1350 + i * 420, 'paper']), [1750, nine ? 'nine' : rank === 1 ? 'first' : 'stamp'], [3300, 'pop'], [RESULTS_READY, 'pop']]
+  }
+
+  override press(button: Button, at: number): void {
+    // Whoever was still hammering at the end has not read anything yet. If they keep holding, it counts from then on.
+    this.#held.set(button.id, { button, at: Math.max(at, this.#from + RESULTS_READY) })
+  }
+
+  override release(id: string): void {
+    this.#held.delete(id)
+  }
+
+  tick(now: number): void {
+    this.air(now)
+    pose(this.booth.stage, this.results, now - this.#from, now)
+    for (let cue = this.#cues[0]; cue && now >= this.#from + cue[0]; cue = this.#cues[0]) {
+      this.booth.ears.cue(cue[1], this.#from + cue[0], this.results.height)
+      this.#cues.shift()
+    }
+    const [again, ...friends] = this.#held.values()
+    if (again && now - again.at > 450) this.leave(now, () => new Join(this.booth, again.button, now, { again: again.button.label === this.#solo && friends.length === 0, friends: friends.map((f) => f.button), stays: this.#stays }))
+    else if (now > this.#from + RESULTS_STAY) this.leave(now, () => new Title(this.booth, now))
+  }
+
+  override draw(ctx: CanvasRenderingContext2D, now: number): void {
+    const [first] = this.#held.values()
+    drawResults(ctx, this.results, now - this.#from, now, first ? Math.min(1, Math.max(0, (now - first.at) / 450)) : 0)
+  }
+}

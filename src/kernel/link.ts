@@ -1,0 +1,130 @@
+import type { Scope } from './scope'
+
+/**
+ * Stage and wall are two windows of the same file on the same computer. The stage owns the truth;
+ * the wall only shows it. The wall can be closed, reloaded or plugged in at noon: it asks for the
+ * whole picture and gets it, so no message is ever important enough to be missed.
+ *
+ * S is the whole picture, E something that happened, W the one thing the wall may say back.
+ */
+type Wire<S, E, W> =
+  | { kind: 'hello' }
+  /** the wall is still there */
+  | { kind: 'here' }
+  | { kind: 'word'; word: W }
+  | { kind: 'state'; seq: number; state: S }
+  | { kind: 'event'; seq: number; event: E }
+  | { kind: 'beat'; seq: number }
+
+export interface Channel {
+  postMessage(message: unknown): void
+  close(): void
+  onmessage: ((event: MessageEvent) => void) | null
+}
+
+export type OpenChannel = (name: string) => Channel
+
+const browserChannel: OpenChannel = (name) => new BroadcastChannel(name)
+
+export const BEAT_MS = 1000
+/** Three missed beats and the wall admits it has lost the stage. */
+export const LOST_MS = 3500
+
+export class StageLink<S, E, W = never> {
+  readonly #channel: Channel
+  readonly #look: () => S
+  #seq = 0
+
+  /**
+   * @param look the whole picture, as it is at the moment somebody asks for it
+   * @param seen called whenever there is a sign of life from a wall, with whatever it had to say
+   */
+  constructor(scope: Scope, name: string, look: () => S, seen: (word?: W) => void = () => {}, open: OpenChannel = browserChannel) {
+    this.#look = look
+    this.#channel = open(name)
+    scope.hold('link', () => this.#channel.close())
+    this.#channel.onmessage = (message) => {
+      const wire = message.data as Wire<S, E, W>
+      if (wire.kind === 'word') seen(wire.word)
+      else seen()
+      if (wire.kind === 'hello') this.#send({ kind: 'state', seq: this.#seq, state: look() })
+    }
+    scope.every(BEAT_MS, () => this.#send({ kind: 'beat', seq: this.#seq }))
+    this.publish()
+  }
+
+  /** Everything has changed: show it again. */
+  publish(): void {
+    this.#send({ kind: 'state', seq: ++this.#seq, state: this.#look() })
+  }
+
+  emit(event: E): void {
+    this.#send({ kind: 'event', seq: ++this.#seq, event })
+  }
+
+  #send(message: Wire<S, E, W>): void {
+    this.#channel.postMessage(message)
+  }
+}
+
+export interface WallHandlers<S, E> {
+  state(state: S): void
+  event(event: E): void
+  /** false when the stage has gone quiet, true when it is back */
+  live(live: boolean): void
+}
+
+export class WallLink<S, E, W = never> {
+  readonly #channel: Channel
+  #seq = -1
+  #heardAt: number
+  #live = false
+
+  constructor(
+    scope: Scope,
+    name: string,
+    handlers: WallHandlers<S, E>,
+    now: () => number,
+    open: OpenChannel = browserChannel,
+  ) {
+    const channel = (this.#channel = open(name))
+    scope.hold('link', () => channel.close())
+    this.#heardAt = now()
+    const hello = (): void => channel.postMessage({ kind: 'hello' } satisfies Wire<S, E, W>)
+    channel.onmessage = (message) => {
+      const wire = message.data as Wire<S, E, W>
+      if (wire.kind === 'hello' || wire.kind === 'here' || wire.kind === 'word') return
+      this.#heardAt = now()
+      if (!this.#live) {
+        this.#live = true
+        handlers.live(true)
+      }
+      if (wire.kind === 'state') {
+        this.#seq = wire.seq
+        handlers.state(wire.state)
+        return
+      }
+      const expected = wire.kind === 'event' ? this.#seq + 1 : this.#seq
+      if (wire.seq !== expected) {
+        hello()
+        return
+      }
+      this.#seq = wire.seq
+      if (wire.kind === 'event') handlers.event(wire.event)
+    }
+    scope.every(BEAT_MS, () => {
+      channel.postMessage({ kind: 'here' } satisfies Wire<S, E, W>)
+      if (now() - this.#heardAt < LOST_MS) return
+      if (this.#live) {
+        this.#live = false
+        handlers.live(false)
+      }
+      hello()
+    })
+    hello()
+  }
+
+  say(word: W): void {
+    this.#channel.postMessage({ kind: 'word', word } satisfies Wire<S, E, W>)
+  }
+}

@@ -1,0 +1,293 @@
+import type { Book } from '../show/book.ts'
+import { DEAF } from '../show/booth.ts'
+import { Coach } from '../show/coach.ts'
+import { Show } from '../show/show.ts'
+import type { Channel, Moment } from '../sim/channel.ts'
+import { hello, newScript } from '../sim/script.ts'
+import { type Press, Replay, type Take } from '../sim/take.ts'
+import { NINE } from '../sim/waves.ts'
+import { drawResults, pose, type Results, RESULTS_READY } from '../stage/results.ts'
+import { type Chair, Stage } from '../stage/stage.ts'
+import type { Highlight } from './sight.ts'
+
+export type Lengths = Readonly<Record<string, number>>
+
+/** One thing the big panel can be showing. */
+export interface Act {
+  /** the narrator's box in the corner */
+  readonly title: string
+  /** and the one at the other end */
+  readonly note: string
+  readonly over: boolean
+  /** it has made its point: something newer may push it off */
+  readonly told: boolean
+  /** @param dt milliseconds since the last frame */
+  tick(dt: number): void
+  draw(ctx: CanvasRenderingContext2D): void
+}
+
+/** Plays a take on a stage of its own, forwards, at any speed. */
+class Screening {
+  readonly stage = new Stage()
+  readonly #replay: Replay
+  #t = 0
+
+  constructor(take: Take, lengths: Lengths, from: number, chairs: readonly (Chair | null)[] = take.seats, check = false) {
+    this.#replay = check ? new Replay(take, [], hello(lengths)) : new Replay(take, NINE, newScript(lengths))
+    chairs.forEach((chair, seat) => this.stage.sit(seat, chair))
+    this.to(from)
+    // Everybody has been sitting there for a while: let the springs come to rest.
+    for (let i = 0; i < 30; i++) this.stage.step(0.1, from, this.channel)
+  }
+
+  get t(): number {
+    return this.#t
+  }
+
+  get channel(): Channel {
+    return this.#replay.channel
+  }
+
+  to(t: number): Moment[] {
+    const moments = this.#replay.advance(t)
+    for (const moment of moments) this.stage.handle(moment, this.channel)
+    this.stage.step((t - this.#t) / 1000, t, this.channel)
+    this.#t = t
+    return moments
+  }
+
+  draw(ctx: CanvasRenderingContext2D): void {
+    this.stage.draw(ctx, this.#t, this.channel)
+  }
+}
+
+/** How far the wall may fall behind the stage before it hurries, ms. */
+const BEHIND = 150
+
+export interface Session {
+  name: string
+  take: Take
+  /** how much of it is known already */
+  t: number
+  /** only the mic check */
+  check: boolean
+}
+
+/** What is going on at the table. The wall plays it again from the keys alone, a moment later. */
+export class LiveAct implements Act {
+  readonly title: string
+  readonly told = true
+  readonly #take: Take
+  readonly #check: boolean
+  readonly #screen: Screening
+  readonly #coach: Coach
+  #known: number
+  #finished = false
+  #cut = ''
+  #warned = false
+  lost = 0
+
+  /** @param heights the ones to beat: the best of the day, and the squad before */
+  constructor({ name, take, t, check }: Session, chairs: readonly (Chair | null)[], heights: { record: number; last: number }, lengths: Lengths) {
+    this.title = check ? 'Mic check!' : name
+    this.#take = take
+    this.#check = check
+    this.#known = t
+    this.#screen = new Screening(take, lengths, t, chairs, check)
+    const { stage } = this.#screen
+    stage.record = heights.record
+    stage.last = heights.last
+    stage.checking = check
+    stage.cards = stage.altimeter = !check
+    if (check) {
+      stage.height = 0
+      stage.tell('Everybody at once!', t, 9000)
+    }
+    this.#coach = new Coach(stage, { last: heights.last, crowd: true })
+  }
+
+  get note(): string {
+    return this.#check ? '' : this.#cut || `${this.#screen.channel.height.toFixed(1)} of nine clouds`
+  }
+
+  get over(): boolean {
+    return this.#finished && this.#screen.channel.done
+  }
+
+  /** The five of them, still sitting there. */
+  get table(): Screening {
+    return this.#screen
+  }
+
+  hear(t: number, presses: readonly Press[]): void {
+    this.#take.presses.push(...presses)
+    this.#known = t
+    const { stage } = this.#screen
+    for (const [, seat, what] of presses) {
+      const chair = stage.chairs[seat]
+      if (chair?.person && what !== 0 && (chair.away ?? false) !== (what < 0)) stage.sit(seat, { ...chair, away: what < 0 })
+    }
+  }
+
+  /** The stage has moved on. There is nothing left to wait for. */
+  finish(chairs: readonly (Chair | null)[]): void {
+    this.#known = Infinity
+    this.#finished = true
+    chairs.forEach((chair, seat) => this.#screen.stage.sit(seat, chair))
+  }
+
+  tick(dt: number): void {
+    const { t, channel, stage } = this.#screen
+    const late = this.#known === Infinity ? t : this.#known - BEHIND
+    for (const m of this.#screen.to(Math.max(t, Math.min(this.#known, Math.max(t + dt, late))))) {
+      if (this.#check) continue
+      this.#coach.see(m, channel)
+      if (m.kind === 'lost') this.lost++
+      // Somebody is to blame, and the people behind them would like to know who.
+      if (m.kind === 'cross') this.#cut = `${this.#nameOf(m.seats.at(-1) as number)} cut in on ${this.#nameOf(m.seats[0] as number)}`
+      if (m.kind === 'clear' || m.kind === 'waveEnd' || m.kind === 'stop') this.#cut = channel.talkers.length > 1 ? this.#cut : ''
+    }
+    // The teammates let go on purpose, all at the same time: that was the mic check.
+    if (this.#check && !this.#warned && this.#take.presses.some(([at, seat, what]) => what === 0 && at <= this.#screen.t && !stage.chairs[seat]?.person)) {
+      this.#warned = true
+      stage.tell('One channel. One at a time.', this.#screen.t, 4000)
+    }
+  }
+
+  #nameOf(seat: number): string {
+    const chair = this.#screen.stage.chairs[seat]
+    return chair?.person ? (chair.key ?? 'you') : (chair?.who.toUpperCase() ?? '')
+  }
+
+  draw(ctx: CanvasRenderingContext2D): void {
+    this.#screen.draw(ctx)
+  }
+}
+
+/** Long enough to read all of it once. */
+const RESULTS_FOR = 4600
+
+/** How high they got: the same picture that the five of them are looking at. It comes back after the slow part, for the photo. */
+export class ResultAct implements Act {
+  /** the name of the squad is in the picture */
+  readonly title = ''
+  readonly note: string
+  readonly results: Results
+  readonly table: Screening
+  readonly photo: boolean
+  #t: number
+
+  constructor(results: Results, table: Screening, photo = false) {
+    this.results = results
+    this.table = table
+    this.photo = photo
+    this.note = photo ? 'Somebody take a picture!' : ''
+    this.#t = photo ? RESULTS_READY : 0
+  }
+
+  /** The second time it stays until the stage has something new. */
+  get over(): boolean {
+    return !this.photo && this.#t > RESULTS_FOR
+  }
+
+  get told(): boolean {
+    return this.photo
+  }
+
+  tick(dt: number): void {
+    this.#t += dt
+    pose(this.table.stage, this.results, this.#t, this.table.t)
+    this.table.to(this.table.t + dt)
+  }
+
+  draw(ctx: CanvasRenderingContext2D): void {
+    this.table.draw(ctx)
+    // On this side of the table there is no key to hold.
+    drawResults(ctx, this.results, Math.min(this.#t, RESULTS_READY), this.table.t, 0)
+  }
+}
+
+const clockTime = (at: number): string => new Date(at).toTimeString().slice(0, 5)
+const BEFORE = 2000
+const AFTER = 1700
+
+/** Once more, slowly. */
+export class ReplayAct implements Act {
+  readonly title: string
+  readonly #screen: Screening
+  readonly #clash: Highlight['clash']
+  readonly #polite: boolean
+  readonly #mine: boolean
+  readonly #rate: number
+  readonly #end: number
+
+  /** @param mine they are still in the room */
+  constructor({ at, name, clash, polite, take }: Highlight, mine: boolean, lengths: Lengths) {
+    this.#clash = clash
+    this.#polite = polite
+    this.#mine = mine
+    this.title = mine ? `${name}, once more, slowly` : `${clockTime(at)}, ${name}`
+    // A moment lasts about three seconds on the wall, whatever it lasted at the table.
+    const shown = polite ? 900 : clash.ms
+    this.#rate = Math.min(1, Math.max(0.2, shown / 3000))
+    this.#end = clash.at + Math.min(clash.ms, 5000)
+    this.#screen = new Screening(take, lengths, Math.max(0, clash.at - BEFORE))
+    this.#screen.stage.altimeter = false
+  }
+
+  get note(): string {
+    const { t } = this.#screen
+    const { at, ms } = this.#clash
+    if (this.#polite) return t < at ? '' : ms < 1 ? 'Both let go. At the same time.' : `Both let go, ${(ms / 1000).toFixed(2)} s apart`
+    return t < at ? '' : `${(Math.min(ms, t - at) / 1000).toFixed(2)} s of nobody hearing anybody`
+  }
+
+  get over(): boolean {
+    return this.#screen.t > this.#end + AFTER
+  }
+
+  /** Whoever plays next starts within seconds. The best part is not cut off for that. */
+  get told(): boolean {
+    return !this.#mine || this.#screen.t > this.#end + 300
+  }
+
+  tick(dt: number): void {
+    const { t } = this.#screen
+    const slow = this.#polite ? Math.abs(t - this.#clash.at) < 450 : t > this.#clash.at - 60 && t < this.#end
+    this.#screen.to(t + dt * (slow ? this.#rate : 1))
+  }
+
+  draw(ctx: CanvasRenderingContext2D): void {
+    this.#screen.draw(ctx)
+  }
+}
+
+/** The same thing the empty stage is doing, for the people who can only see the wall. */
+export class IdleAct implements Act {
+  readonly title: string
+  readonly note = ''
+  readonly told = true
+  readonly #show: Show
+  readonly #ms: number
+  #t = 0
+
+  constructor(title: string, book: Book, seed: () => string, lengths: Lengths, ms: number) {
+    this.title = title
+    this.#ms = ms
+    this.#show = new Show({ stage: new Stage(), book, lengths, seed, ears: DEAF }, 0)
+  }
+
+  /** Never in the middle of a sentence. */
+  get over(): boolean {
+    return this.#t > this.#ms && this.#show.scene.name === 'title' && this.#show.scene.channel.talkers.length === 0
+  }
+
+  tick(dt: number): void {
+    this.#t += dt
+    this.#show.tick(this.#t)
+  }
+
+  draw(ctx: CanvasRenderingContext2D): void {
+    this.#show.draw(ctx, this.#t)
+  }
+}

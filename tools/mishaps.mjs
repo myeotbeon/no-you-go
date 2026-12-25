@@ -1,0 +1,174 @@
+// node tools/mishaps.mjs — things that happen at a booth, made to happen on purpose to the built file in a real browser.
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { chromium } from 'playwright-core'
+import { openBooth, wait } from './booth.ts'
+
+/** The stage tells the second screen everything, so anybody who listens in knows what is going on. */
+const listenIn = () => {
+  new BroadcastChannel('no-you-go').onmessage = ({ data }) => {
+    if (data.kind === 'state') window.sight = data.state
+  }
+  const { AudioContext } = window
+  window.AudioContext = class extends AudioContext {
+    constructor(options) {
+      super(options)
+      window.sound = { context: this, made: 0 }
+    }
+    createBufferSource() {
+      window.sound.made++
+      return super.createBufferSource()
+    }
+  }
+}
+const scene = (page) => page.evaluate(() => window.sight?.scene)
+const black = (page) => page.evaluate(() => {
+  const small = new OffscreenCanvas(192, 108).getContext('2d', { willReadFrequently: true })
+  small.drawImage(document.querySelector('canvas'), 0, 0, 192, 108)
+  const { data } = small.getImageData(0, 0, 192, 108)
+  let n = 0
+  for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] < 12) n++
+  return n / (data.length / 4)
+})
+const hold = async (page, key, ms = 500) => { await page.keyboard.down(key); await wait(ms); await page.keyboard.up(key) }
+const must = (what, fine) => { if (!fine) throw new Error(what) }
+
+/** The way start-booth.bat opens it: a window without a browser around it. */
+async function asAnApp(use) {
+  const folder = mkdtempSync(join(tmpdir(), 'no-you-go-'))
+  const url = pathToFileURL('dist/index.html').href
+  const context = await chromium.launchPersistentContext(folder, { channel: 'chrome', viewport: null, args: [`--app=${url}`, '--start-fullscreen', '--window-size=1920,1080', '--autoplay-policy=no-user-gesture-required'] })
+  try {
+    await context.addInitScript(listenIn)
+    const page = context.pages().find((p) => p.url() === url) ?? context.pages()[0]
+    await page.reload()
+    await page.waitForFunction(() => document.querySelector('dialog'))
+    must(`it is a window of its own (${await page.evaluate(() => ['browser', 'standalone', 'fullscreen'].filter((m) => matchMedia(`(display-mode: ${m})`).matches).join())})`, await page.evaluate(() => !matchMedia('(display-mode: browser)').matches))
+    await wait(300)
+    return await use(page)
+  } finally {
+    await context.close()
+    rmSync(folder, { recursive: true, force: true, maxRetries: 5 })
+  }
+}
+async function asABooth(use) {
+  const booth = await openBooth(listenIn)
+  try {
+    await use(booth)
+    must(`no problems: ${[...booth.problems].join()}`, booth.problems.size === 0)
+  } finally {
+    await booth.browser.close()
+  }
+}
+
+const MISHAPS = {
+  'somebody rests a hand on Ctrl while the others want to play': () => asAnApp(async (page) => {
+    await page.keyboard.down('ControlLeft')
+    await hold(page, 'Space')
+    must('Space sits down all the same', (await scene(page)) === 'join')
+  }),
+
+  'the same hand, in an ordinary tab': () => asABooth(async ({ stage }) => {
+    await stage.keyboard.down('ControlLeft')
+    await hold(stage, 'Space')
+    must('Space sits down all the same', (await scene(stage)) === 'join')
+  }),
+
+  'somebody leans on Escape until the picture is small': () => asAnApp(async (page) => {
+    // Without a screen, only the page itself knows that it was given all of it.
+    const mode = () => page.evaluate(() => matchMedia('(display-mode: fullscreen)').matches || document.fullscreenElement !== null)
+    must('it was large before', await mode())
+    // No page and no test can press the Escape that the browser keeps for itself. This is what is left when it is done.
+    const cdp = await page.context().newCDPSession(page)
+    const { windowId } = await cdp.send('Browser.getWindowForTarget')
+    await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } })
+    await wait(700)
+    must('it is small now', !(await mode()))
+    await hold(page, 'Space')
+    await wait(700)
+    must('the next key makes it large again', await mode())
+    must('and sits down', (await scene(page)) === 'join')
+  }),
+
+  'somebody leaves the staff panel open and walks away': () => asABooth(async ({ stage, staff }) => {
+    await stage.clock.install()
+    await staff()
+    await stage.clock.fastForward(60_000)
+    must('it stays open for a minute', await stage.evaluate(() => document.querySelector('dialog').open))
+    await stage.clock.fastForward(70_000)
+    must('and is gone after two', !(await stage.evaluate(() => document.querySelector('dialog').open)))
+  }),
+
+  'somebody tries the keys that close, print, reload and search': () => asAnApp(async (page) => {
+    await page.evaluate(() => {
+      window.through = []
+      addEventListener('keydown', (e) => { if (e.defaultPrevented || e.code === 'Escape') return; window.through.push(e.code); e.preventDefault() })
+    })
+    for (const key of ['F1', 'F3', 'F5', 'F6', 'F7', 'F12', 'Tab', 'Control+w', 'Control+p', 'Control+s', 'Control+f', 'Control+n', 'Control+r', 'Control+t', 'Control+Shift+n', 'Alt+ArrowLeft', 'Alt+KeyD']) await page.keyboard.press(key)
+    const through = await page.evaluate(() => window.through)
+    must(`nothing reaches the browser, but ${through} did`, through.length === 0)
+    must('and the staff can still open their panel', await page.keyboard.press('Control+Alt+KeyS').then(() => page.evaluate(() => document.querySelector('dialog').open)))
+    await page.keyboard.press('Escape')
+    must('and close it with Escape', !(await page.evaluate(() => document.querySelector('dialog').open)))
+  }),
+
+  'the driver of the graphics chip starts again': () => asABooth(async ({ browser, stage, wall }) => {
+    await wait(1500)
+    const cdp = await browser.newBrowserCDPSession()
+    await cdp.send('Browser.crashGpuProcess').catch(() => {})
+    await wait(1000)
+    for (const page of [stage, wall]) {
+      const began = Date.now()
+      let dark = 1
+      while ((dark = await black(page)) > 0.25 && Date.now() - began < 10_000) await wait(250)
+      must(`the picture is back, but ${Math.round(100 * dark)}% is black`, dark <= 0.25)
+    }
+  }),
+
+  'the sound card goes to sleep': () => asABooth(async ({ stage }) => {
+    await hold(stage, 'Space', 900)
+    await wait(500)
+    await stage.evaluate(() => window.sound.context.suspend())
+    await wait(1500)
+    const before = await stage.evaluate(() => window.sound.made)
+    await wait(3000)
+    const saved = (await stage.evaluate(() => window.sound.made)) - before
+    must(`nothing is saved up for later, but ${saved} sounds were`, saved < 3)
+    await hold(stage, 'Space', 300)
+    must('the next key wakes it up', await stage.evaluate(() => window.sound.context.state === 'running'))
+  }),
+
+  'the second screen is unplugged in the middle of a round': () => asABooth(async ({ context, stage, wall, staff }) => {
+    await hold(stage, 'Space', 900)
+    await stage.waitForFunction(() => window.sight.scene === 'play', undefined, { timeout: 20_000 })
+    await wall.close()
+    await hold(stage, 'Space', 900)
+    await staff()
+    const [again] = await Promise.all([context.waitForEvent('page'), stage.getByText('Open the second screen').click()])
+    await stage.getByText('Done').click()
+    await again.waitForFunction(() => window.sight?.live?.take.presses.length > 0)
+    must('the round has gone on', (await scene(stage)) === 'play')
+  }),
+
+  'the keys go to the second screen': () => asABooth(async ({ stage, wall }) => {
+    await wall.bringToFront()
+    await hold(wall, 'Space')
+    must('and arrive on the stage', (await scene(stage)) === 'join')
+  }),
+}
+
+const only = process.argv[2] ?? ''
+const waiting = Object.entries(MISHAPS).filter(([name]) => name.includes(only))
+let failed = 0
+await Promise.all([0, 1, 2].map(async () => {
+  for (let next = waiting.shift(); next; next = waiting.shift()) {
+    const [name, make] = next
+    const began = Date.now()
+    const outcome = await make().then(() => 'fine', (error) => `FAILED: ${error.message.split('\n')[0]}`)
+    if (outcome !== 'fine') failed++
+    console.log(`${((Date.now() - began) / 1000).toFixed(1).padStart(5)} s  ${name}: ${outcome}`)
+  }
+}))
+process.exit(failed)

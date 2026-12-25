@@ -1,0 +1,48 @@
+tools/ear/exam.ts, 25 December 2026
+
+Every line in the script, 192 of them, said once by the teammate it belongs to. A recognizer gets the sound and nothing
+else, and the program counts how many of the words come back in the right order. The names are the eight teammates, each
+with their own share.
+
+The first two recognizers were used for tuning (tools/ear/climb.ts). The third one, whisper-1, never was.
+
+The first version of the mouth
+
+gpt-4o-mini-transcribe   52% of the words, 70 of 192 lines word for word | dash 31  also 31  um 58  sorry 76  lag 65  tank 45  hush 13  essay 80
+gpt-4o-transcribe        42% of the words, 57 of 192 lines word for word | dash 28  also 26  um 36  sorry 58  lag 57  tank 28  hush 15  essay 75
+whisper-1                72% of the words, 108 of 192 lines word for word | dash 69  also 70  um 71  sorry 75  lag 80  tank 70  hush 60  essay 75
+
+This version
+
+gpt-4o-mini-transcribe   90% of the words, 161 of 192 lines word for word | dash 78  also 84  um 89  sorry 100  lag 94  tank 92  hush 84  essay 95
+gpt-4o-transcribe        87% of the words, 156 of 192 lines word for word | dash 83  also 82  um 73  sorry 96  lag 97  tank 77  hush 87  essay 95
+whisper-1                91% of the words, 164 of 192 lines word for word | dash 87  also 95  um 86  sorry 94  lag 97  tank 89  hush 84  essay 96
+
+The lines that most of the three still get wrong
+
+  essay: Back in season two... -> Have a good season too. / Second season too.
+  hush: Now. -> No. / Nao. / NO!
+  hush: They're here. -> verir / Thereer.
+  hush: Shh. ->  / 権利 / You
+  hush: He's low. -> ilo / Píló / Be slow.
+  hush: ...hi. -> Hej. / Bye.
+  tank: Bigger shield. -> Bagershield. / BIGGER SHIELDS
+  tank: I can take it. -> I can't take it. / I can't take it.
+  tank: Push. -> Of / فوف / OOF
+  tank: That tickled. -> That's tickled. / Matkikood. / That's Tidcode.
+  lag: Nice shot! Oh. -> Nice shot. / Nice shot, O. / Nice shot, O.
+  um: Um, fire! -> Bonfire. / Come fire. / Um, sire!
+  um: Um, behind us! -> Come behind us. / Come behind us. / I'M BEHIND US!
+  um: Um, team? -> Come, team. / team
+  um: It's nothing. -> 이게 없지. / つのぜ。
+  um: Is this on? -> Grisasan? / Is this song?
+  also: They're here! -> So here. / Mer her.
+  also: Also, snacks? -> Also, next! / Also, näch!
+  also: Ooh, ooh! -> うう。 / うう。 / OOF OOF
+  also: Quick add-on. -> Wygadan. / Twicadon
+  also: Yes, and... -> Yes, / Yes. / Yes, sir.
+  dash: Now now now! -> No, no, no! / No, no, no. / No, no, no!
+  dash: They're here! -> Nem hér. / We're here. / Marry him!
+  dash: I won that. -> I want that. / I want that. / I love that.
+  dash: Done! -> son / Son
+  dash: Here! Go! -> Tirko. / Ergo
