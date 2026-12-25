@@ -120,6 +120,11 @@ export class Lookout {
     this.#link.publish()
   }
 
+  /** Somebody is using this window, and no other. */
+  touch(): void {
+    this.#link.touch()
+  }
+
   /** Once a frame. */
   watch(scene: Scene, now: number): void {
     if (scene !== this.#scene) {

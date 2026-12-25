@@ -18,6 +18,8 @@ describe('Is there a game in it', () => {
   })
 
   it('cloud nine can be reached, and hardly ever is', () => {
+    // These three did it.
+    expect(playSession(['agreed', 'agreed', 'agreed'], 'nine 207').height).toBe(9)
     const nines = heights('learnt', 'learnt').concat(heights('learnt')).filter((h) => h > 8.999).length
     expect(nines).toBeLessThan(12)
   })

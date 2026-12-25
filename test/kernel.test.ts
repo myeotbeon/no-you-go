@@ -35,6 +35,19 @@ describe('Scope', () => {
     expect(scope.size).toBe(0)
   })
 
+  it('forgets a child that has gone home by itself', () => {
+    const scope = new Scope('booth')
+    const inner = vi.fn()
+    for (let i = 0; i < 100; i++) {
+      const panel = scope.child('staff')
+      panel.hold('inner', inner)
+      panel.close()
+      panel.close()
+    }
+    expect(inner).toHaveBeenCalledTimes(100)
+    expect(scope.audit()).toEqual([])
+  })
+
   it('refuses to open anything after close and still puts the late thing back', () => {
     const scope = new Scope('round')
     scope.close()

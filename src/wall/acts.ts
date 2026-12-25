@@ -35,6 +35,8 @@ class Screening {
   readonly #replay: Replay
   #next = 0
   #t = 0
+  /** what had happened already when it was switched on */
+  readonly before: readonly Moment[]
   /** when the ninth cloud was over, if it is */
   ended: number | null = null
 
@@ -42,7 +44,7 @@ class Screening {
     this.#take = take
     this.#replay = check ? new Replay(take, [], hello(lengths)) : new Replay(take, NINE, newScript(lengths))
     chairs.forEach((chair, seat) => this.stage.sit(seat, chair))
-    this.to(from)
+    this.before = this.to(from)
     // Everybody has been sitting there for a while: let the springs come to rest.
     for (let i = 0; i < 30; i++) this.stage.step(0.1, from, this.channel)
   }
@@ -107,7 +109,8 @@ export class LiveAct implements Act {
   #finished = false
   #cut = ''
   #warned = false
-  lost = 0
+  /** how many things nobody has heard in this round, whether the wall was there or not */
+  lost: number
 
   /** @param heights the ones to beat: the best of the day, and the squad before */
   constructor({ name, take, t, check }: Session, chairs: readonly (Chair | null)[], heights: { record: number; last: number }, lengths: Lengths) {
@@ -116,6 +119,7 @@ export class LiveAct implements Act {
     this.#check = check
     this.#known = t
     this.#screen = new Screening(take, lengths, t, chairs, check)
+    this.lost = check ? 0 : this.#screen.before.filter(({ kind }) => kind === 'lost').length
     const { stage } = this.#screen
     stage.record = heights.record
     stage.last = heights.last

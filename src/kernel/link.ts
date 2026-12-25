@@ -5,6 +5,9 @@ import type { Scope } from './scope'
  * the wall only shows it. The wall can be closed, reloaded or plugged in at noon: it asks for the
  * whole picture and gets it, so no message is ever important enough to be missed.
  *
+ * Somebody may have the game open twice. Then only the window that was touched last talks to the wall,
+ * and listens to it. The other one holds its tongue until it is touched, or until the first one is gone.
+ *
  * S is the whole picture, E something that happened, W the one thing the wall may say back.
  */
 type Wire<S, E, W> =
@@ -12,9 +15,11 @@ type Wire<S, E, W> =
   /** the wall is still there */
   | { kind: 'here' }
   | { kind: 'word'; word: W }
-  | { kind: 'state'; seq: number; state: S }
-  | { kind: 'event'; seq: number; event: E }
-  | { kind: 'beat'; seq: number }
+  | ((
+    | { kind: 'state'; seq: number; state: S }
+    | { kind: 'event'; seq: number; event: E }
+    | { kind: 'beat'; seq: number }
+  ) & { touched: number })
 
 export interface Channel {
   postMessage(message: unknown): void
@@ -41,6 +46,10 @@ export class StageLink<S, E, W = never> {
   readonly #channel: Channel
   readonly #look: () => S
   #seq = 0
+  /** when somebody last touched this window, or when it was opened, ms since the epoch. A browser that opens two at once gets no tie out of it. */
+  #touched = Date.now() + Math.random()
+  /** when a window that was touched later than this one was last heard */
+  #outranked = -Infinity
 
   /**
    * @param look the whole picture, as it is at the moment somebody asks for it
@@ -52,11 +61,29 @@ export class StageLink<S, E, W = never> {
     scope.hold('link', () => this.#channel.close())
     this.#channel.onmessage = (message) => {
       const wire = message.data as Wire<S, E, W>
+      if ('touched' in wire) {
+        // That was not a wall. It was the same game in another window.
+        if (wire.touched > this.#touched) this.#outranked = Date.now()
+        return
+      }
+      if (this.#silent) return
       if (wire.kind === 'word') seen(wire.word)
       else seen()
       if (wire.kind === 'hello') this.#send({ kind: 'state', seq: this.#seq, state: look() })
     }
     scope.every(BEAT_MS, () => this.#send({ kind: 'beat', seq: this.#seq }))
+    this.publish()
+  }
+
+  get #silent(): boolean {
+    return Date.now() - this.#outranked < LOST_MS
+  }
+
+  /** Somebody has touched this window. If the wall was showing another one, it shows this one now. */
+  touch(): void {
+    this.#touched = Date.now()
+    if (!this.#silent) return
+    this.#outranked = -Infinity
     this.publish()
   }
 
@@ -69,8 +96,8 @@ export class StageLink<S, E, W = never> {
     this.#send({ kind: 'event', seq: ++this.#seq, event })
   }
 
-  #send(message: Wire<S, E, W>): void {
-    this.#channel.postMessage(message)
+  #send(message: { kind: 'state'; seq: number; state: S } | { kind: 'event'; seq: number; event: E } | { kind: 'beat'; seq: number }): void {
+    if (!this.#silent) this.#channel.postMessage({ ...message, touched: this.#touched } satisfies Wire<S, E, W>)
   }
 }
 

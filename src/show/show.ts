@@ -8,6 +8,7 @@ export class Show {
   readonly #booth: Booth
   #scene: Scene
   #last: number
+  #said = ''
 
   constructor(booth: Booth, now: number) {
     this.#booth = booth
@@ -19,7 +20,15 @@ export class Show {
     return this.#scene
   }
 
+  /** What is going on, for somebody who cannot see it. As long as nothing new is said, the last thing still holds. */
+  get words(): string {
+    const { name, words } = this.#scene
+    return (this.#said = name === 'title' || name === 'demo' ? '' : words || this.#said)
+  }
+
   press(button: Button, at: number): void {
+    // The key that wakes the laptop is a key as well.
+    this.#wake(at)
     this.#scene.press(button, at)
     this.#follow()
   }
@@ -35,13 +44,18 @@ export class Show {
     if (name === 'title' || name === 'demo' || name === 'join') this.#booth.stage.tell('Not that key. Any letter will do.', at, 1800, 'bad')
   }
 
+  /** A laptop that was asleep must not play an hour in one frame. Whoever was playing has gone home. */
+  #wake(now: number): void {
+    if (now - this.#last <= NAP) return
+    this.#last = now
+    if (this.#scene.name === 'title') return
+    this.#booth.ears.silence(now)
+    this.#scene.abandon(now)
+    this.#scene = new Title(this.#booth, now)
+  }
+
   tick(now: number): void {
-    // A laptop that was asleep must not play an hour in one frame. Whoever was playing has gone home.
-    if (now - this.#last > NAP && this.#scene.name !== 'title') {
-      this.#booth.ears.silence(now)
-      this.#scene.abandon(now)
-      this.#scene = new Title(this.#booth, now)
-    }
+    this.#wake(now)
     const dt = Math.min(0.1, Math.max(0, now - this.#last) / 1000)
     this.#last = now
     this.#scene.tick(now)

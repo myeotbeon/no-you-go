@@ -22,6 +22,8 @@ export class Scope {
   readonly name: string
   #held = new Set<Held>()
   #closed = false
+  /** takes this scope off the list of the one it was opened from */
+  #strike: Release = () => {}
 
   constructor(name: string) {
     this.name = name
@@ -95,7 +97,8 @@ export class Scope {
 
   child(name: string): Scope {
     const scope = new Scope(`${this.name}/${name}`)
-    this.hold(`scope:${name}`, () => scope.close())
+    // Whichever of the two closes it, it is off the list.
+    scope.#strike = this.hold(`scope:${name}`, () => scope.close())
     return scope
   }
 
@@ -103,6 +106,7 @@ export class Scope {
   close(): void {
     if (this.#closed) return
     this.#closed = true
+    this.#strike()
     const errors: unknown[] = []
     for (const held of [...this.#held].reverse()) {
       this.#held.delete(held)

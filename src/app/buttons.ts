@@ -108,9 +108,10 @@ export function listenToFingers(scope: Scope, canvas: HTMLCanvasElement, hands: 
     const box = canvas.getBoundingClientRect()
     const x = ((e.clientX - box.left) / box.width) * W
     const seat = SEAT_X.reduce((best, sx, i) => (Math.abs(sx - x) < Math.abs((SEAT_X[best] as number) - x) ? i : best), 0)
-    const id = e.pointerType === 'mouse' ? 'mouse' : `touch:${seat}`
-    fingers.set(e.pointerId, id)
-    grip.press({ id, label: e.pointerType === 'mouse' ? 'CLICK' : 'TOUCH', x: seat / 4 }, e.timeStamp)
+    // There is one mouse, and it is one person wherever it clicks. A finger is whoever sits in the chair under it.
+    const button: Button = e.pointerType === 'mouse' ? { id: 'mouse', label: 'CLICK', x: seat / 4 } : { id: `touch:${seat}`, label: 'TOUCH', x: seat / 4, seat }
+    fingers.set(e.pointerId, button.id)
+    grip.press(button, e.timeStamp)
   })
   const lift = (e: PointerEvent): void => {
     const id = fingers.get(e.pointerId)

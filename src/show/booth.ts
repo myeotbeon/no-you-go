@@ -11,6 +11,8 @@ export interface Button {
   label: string
   /** where it is, from 0 on the far left to 1 on the far right */
   x: number
+  /** the chair it is on, if it is a finger on a chair */
+  seat?: Seat
 }
 
 export type Cue = 'sit' | 'ready' | 'count' | 'paper' | 'stamp' | 'first' | 'nine' | 'pop' | 'tada'

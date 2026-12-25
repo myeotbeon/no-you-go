@@ -77,6 +77,8 @@ export async function openStage(app: Scope): Promise<void> {
     if ('press' in stray) hands.press(stray.press, fair)
     else hands.release(stray.release, fair)
   })
+  // The game may be open twice. The second screen belongs to the window that somebody has touched last.
+  for (const kind of ['keydown', 'pointerdown'] as const) app.listen(window, kind, () => lookout.touch(), { capture: true })
   const troubles: string[] = []
   const frames = new Meter(0.5, 200)
   const staff = new Staff(app, {
@@ -103,6 +105,7 @@ export async function openStage(app: Scope): Promise<void> {
   const fill = staysFull(app)
   const hands: Hands = {
     press: (button, at) => {
+      lookout.touch()
       if (staff.open) return staff.press(button)
       fill()
       show.press(button, at)
@@ -132,7 +135,7 @@ export async function openStage(app: Scope): Promise<void> {
       show.tick(now)
       show.draw(glass.pen, now)
       glass.surround(...booth.stage.around)
-      glass.aloud(show.scene.words)
+      glass.aloud(show.words)
       // Two things that only the staff can put right, and that nobody would notice.
       if (now - frontAt > 2500) drawInvite(glass.pen, 'Click here once. The keyboard is talking to another window.', now, 0)
       if (ledger.health !== 'disk' && show.scene.name === 'title') drawAside(glass.pen, 'not saving: a right click opens the staff panel')

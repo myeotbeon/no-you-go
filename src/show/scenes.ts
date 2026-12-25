@@ -125,7 +125,7 @@ export class Title extends OnAir {
         this.channel.down(3, now + 40)
       }],
       [1700, () => stage.tell('Five teammates. One voice channel.', now, 2700)],
-      [4600, () => stage.tell('One to five of you. One key each.', now, 2700)],
+      [4600, () => stage.tell(`One to five of you. One ${stage.touch ? 'finger' : 'key'} each.`, now, 2700)],
       [7400, () => {
         this.channel.up(1, now)
         this.channel.up(3, now + 90)
@@ -237,7 +237,7 @@ export class Join extends OnAir {
     const taken = stage.chairs.flatMap((chair) => (chair ? [chair.who] : []))
     if (new Set(taken).size < 4 || stage.chairs.some((chair) => chair?.person && chair.key !== 'ANY KEY')) {
       // After a session: a new table, except for the one they have something to try out on.
-      old = stays === null ? undefined : stage.chairs[stays]?.who
+      old = stays === null || stays === first.seat ? undefined : stage.chairs[stays]?.who
       const fresh = castFour(rng(seed)).filter((who) => who !== old)
       for (const seat of EVERY_SEAT) if (seat !== MIDDLE) stage.sit(seat, { who: seat === stays && old ? old : (fresh.pop() as Name), person: false })
       stage.sit(MIDDLE, null)
@@ -254,7 +254,7 @@ export class Join extends OnAir {
     this.#from = at
     this.#until = at + 7000
     booth.ears.volume(1, at)
-    this.#claim(first, MIDDLE, at)
+    this.#claim(first, first.seat ?? MIDDLE, at)
     this.press(first, at)
     if (old) stage.tell(`${old.toUpperCase()} stayed. You know what to do.`, at, 3000)
     else if (!again) stage.tell('Keep holding until the last word.', at, 3000)
@@ -268,9 +268,10 @@ export class Join extends OnAir {
     ears.cue('sit', at)
   }
 
-  /** People sit the way their fingers lie on the keyboard, as far as the free chairs allow it. */
-  #seatFor(x: number): Seat | null {
+  /** People sit the way their fingers lie on the keyboard, as far as the free chairs allow it. A finger on a chair has chosen one. */
+  #seatFor({ x, seat: chosen }: Button): Seat | null {
     const { chairs } = this.booth.stage
+    if (chosen !== undefined) return chairs[chosen]?.person ? null : chosen
     const free = EVERY_SEAT.filter((seat) => !chairs[seat]?.person)
     const wrong = (seat: Seat): number => [...this.#owners.values()].filter((o) => (o.x - x) * (o.seat - seat) < 0).length
     return free.sort((a, b) => wrong(a) - wrong(b) || Math.abs(a - MIDDLE) - Math.abs(b - MIDDLE))[0] ?? null
@@ -278,7 +279,7 @@ export class Join extends OnAir {
 
   override press(button: Button, at: number): void {
     if (!this.#owners.has(button.id)) {
-      const seat = this.#seatFor(button.x)
+      const seat = this.#seatFor(button)
       if (seat === null) return
       this.#claim(button, seat, at)
       this.#until = Math.max(this.#until, at + 3200)
@@ -302,7 +303,7 @@ export class Join extends OnAir {
       if (m.kind === 'heard' && !this.#heard) {
         this.#heard = true
         this.#until = Math.min(this.#until, now + (this.#again ? 1200 : 3600))
-        stage.tell('Heard! Got friends? One key each.', now, 3600, 'good')
+        stage.tell(`Heard! Got friends? One ${stage.touch ? 'finger' : 'key'} each.`, now, 3600, 'good')
       }
     }
     stage.clock(this.#from, this.#until)
@@ -394,6 +395,8 @@ const GONE_AFTER = 11_000
 const FREE_AFTER = 5000
 /** Holding a key for this long after the last word: they are waiting for more to come out. */
 const STUCK_AFTER = 700
+/** Not one key for this long, not even for the last chord: the teammates have finished the round among themselves, and it is nobody's result. */
+const NOBODY_FOR = 15_000
 
 /** Nine clouds, about a minute, and then once more everybody at the same time. */
 export class Play extends OnAir {
@@ -411,6 +414,8 @@ export class Play extends OnAir {
   /** how long each of them has been holding a key that has nothing more to give, ms */
   readonly #stuck = new Map<Seat, number>()
   #last: number
+  /** when one of them pressed something for the last time */
+  #pressed: number
   readonly #coach: Coach
   #finale: Finale | null = null
   /** how many of them have played. Whoever only joins in on the last chord has not */
@@ -429,7 +434,7 @@ export class Play extends OnAir {
     this.#reporter = new Reporter(this.#take.seats, this.#from)
     this.channel = new Channel(this.#take.seats, NINE, newScript(booth.lengths), this.#take.seed, this.#from)
     for (const seat of owners.values()) this.#idle.set(seat, 0)
-    this.#last = now
+    this.#last = this.#pressed = now
     stage.clear()
     stage.hush()
     stage.height = null
@@ -502,6 +507,7 @@ export class Play extends OnAir {
     const fingers = this.#down.get(seat) ?? new Set()
     this.#down.set(seat, fingers.add(id))
     this.#idle.set(seat, 0)
+    this.#pressed = at
     const chair = this.booth.stage.chairs[seat] as Chair
     if (chair.away) this.booth.stage.sit(seat, { ...chair, away: false })
     if (fingers.size > 1) return
@@ -531,7 +537,7 @@ export class Play extends OnAir {
     if (this.#finale) {
       this.channel.advance(now)
       this.#finale.tick(this.channel.now, ears)
-      if (this.#finale.over) this.leave(now, () => this.#result(now))
+      if (this.#finale.over) this.leave(now, () => (now - this.#pressed > NOBODY_FOR ? new Title(this.booth, now) : this.#result(now)))
       return
     }
     for (const m of this.air(now)) {
@@ -544,7 +550,7 @@ export class Play extends OnAir {
     const spent = now - this.#last
     this.#last = now
     for (const [seat, fingers] of this.#down) {
-      const stuck = fingers.size > 0 && !this.channel.talking(seat) && !this.channel.muted(seat) && this.channel.hand(seat).length > 0
+      const stuck = fingers.size > 0 && !this.channel.standingIn(seat) && !this.channel.talking(seat) && !this.channel.muted(seat) && this.channel.hand(seat).length > 0
       const before = this.#stuck.get(seat) ?? 0
       this.#stuck.set(seat, stuck ? before + spent : 0)
       if (!stuck || before < STUCK_AFTER) continue
@@ -553,7 +559,9 @@ export class Play extends OnAir {
       if ((before - STUCK_AFTER) % 3500 < spent) stage.tell('Let go, then hold again.', now, 1800, 'bad')
     }
     for (const [seat, before] of this.#idle) {
-      const waits = this.channel.hand(seat).length > 0 && !this.#down.get(seat)?.size
+      // A key that is down and has nothing more to give is nobody's finger. Perhaps it is a bag on the space bar.
+      const gives = (this.#down.get(seat)?.size ?? 0) > 0 && this.#stuck.get(seat) === 0
+      const waits = this.channel.standingIn(seat) || (this.channel.hand(seat).length > 0 && !gives)
       const idle = waits ? before + spent : before
       this.#idle.set(seat, idle)
       if (idle >= GONE_AFTER && !this.channel.standingIn(seat)) this.#leave(seat, now)
@@ -562,6 +570,9 @@ export class Play extends OnAir {
     if ([...this.#idle.values()].every((idle) => idle > GONE_AFTER + 5000)) this.leave(now, () => new Title(this.booth, now))
   }
 }
+
+/** Whoever wants another go takes it soon after they have been asked. After that, the same key is somebody else's. */
+const AGAIN_FOR = 4000
 
 const PLACES = ['th', 'st', 'nd', 'rd']
 const nth = (n: number): string => `${n}${(n % 100 > 10 && n % 100 < 14 ? undefined : PLACES[n % 10]) ?? 'th'}`
@@ -638,9 +649,13 @@ export class Result extends OnAir {
     this.#cues = [[350, 'count'], ...papers.map((_, i): [number, Cue] => [1350 + i * 420, 'paper']), [1750, nine ? 'nine' : rank === 1 ? 'first' : 'stamp'], [3300, 'pop'], ...([[this.#asks, 'pop'], [SECOND_PAGE, 'paper']] as [number, Cue][]).sort(([a], [b]) => a - b)]
   }
 
+  get #again(): string {
+    return `Hold a ${this.booth.stage.touch ? 'finger here' : 'key'} to go again`
+  }
+
   override get words(): string {
     const { name, height, place, advice: lesson } = this.results
-    return `${name}: ${printed(height)} of nine clouds. ${place}. ${lesson} Hold a key to go again.`
+    return `${name}: ${printed(height)} of nine clouds. ${place}. ${lesson} ${this.#again}.`
   }
 
   override press(button: Button, at: number): void {
@@ -661,17 +676,23 @@ export class Result extends OnAir {
     }
     const [first, ...friends] = this.#held.values()
     if (first && now - first.at > 450) {
-      // A key that nobody had: the last squad has got up, and all of this was about somebody else.
-      const same = this.#keys.has(first.button.label)
-      this.leave(now, () => new Join(this.booth, first.button, now, { again: same && this.#keys.size === 1 && friends.length === 0, friends: friends.map((f) => f.button), stays: same ? this.#stays : null }))
+      // A key that nobody had, or that goes down late: the last squad has got up, and all of this was about somebody else.
+      const same = this.#keys.has(first.button.label) && !this.#late(first.at)
+      this.leave(now, () => new Join(this.booth, first.button, now, { again: same && this.results.people === 1 && friends.length === 0, friends: friends.map((f) => f.button), stays: same ? this.#stays : null }))
     } else if (now > this.#from + RESULTS_STAY) this.leave(now, () => new Title(this.booth, now))
+  }
+
+  /** By now it is no longer their turn. */
+  #late(at: number): boolean {
+    return at > this.#from + this.#asks + AGAIN_FOR
   }
 
   override draw(ctx: CanvasRenderingContext2D, now: number): void {
     const [first] = this.#held.values()
     const again = first ? Math.min(1, Math.max(0, (now - first.at) / 450)) : 0
     drawResults(ctx, this.results, now - this.#from, now)
-    if (now > this.#from + this.#asks || again > 0) drawInvite(ctx, 'Hold a key to go again', now, again)
+    const next = `Who is next? Hold ${this.booth.stage.touch ? 'a finger here' : 'any key'}.`
+    if (now > this.#from + this.#asks || again > 0) drawInvite(ctx, this.#late(first?.at ?? now) ? next : this.#again, now, again)
     drawKeepsake(ctx, this.keepsake, now - this.#from, now)
   }
 }

@@ -27,13 +27,19 @@ async function visitor(people: number, squadsBefore: number) {
   }
   const title = (): boolean => show.scene.name === 'title'
   const r = rng('the others')
+  let quitters = 0
   for (let i = 0; i < squadsBefore; i++) {
     const bots = KEYS.slice(0, r.int(1, 5)).map((key) => new Bot(key, { lag: r.between(190, 560), rude: r.between(0, 0.9) }, String(r.next())))
+    const [from, before] = [now, book.today.length]
     bots[0]?.start(show, now)
     // One in four gets a phone call. They leave with a finger still on the key.
     const leaves = r.next() < 0.25 ? now + r.between(3000, 60_000) : Infinity
     run(bots, () => now > leaves || show.scene.name === 'result')
     run([], title)
+    if (leaves - from > 40_000) continue
+    // That is too early for the board, even if there is still a bag on the space bar.
+    quitters++
+    expect(book.today).toHaveLength(before)
   }
   // From here on both have the same luck.
   seeds = rng('the same luck')
@@ -47,7 +53,7 @@ async function visitor(people: number, squadsBefore: number) {
   bots[0]?.start(show, now)
   run(bots, () => show.scene.name === 'result')
   const { height, name, lost, take, clashes } = book.today.at(-1) as NonNullable<ReturnType<Book['today']['at']>>
-  return { height, name, lost, clashes, seats: take.seats, presses: take.presses, squads: book.today.length }
+  return { height, name, lost, clashes, seats: take.seats, presses: take.presses, squads: book.today.length, quitters }
 }
 
 describe('Late in the day', () => {
@@ -55,7 +61,8 @@ describe('Late in the day', () => {
     const [first, late] = await Promise.all([visitor(people, 0), visitor(people, 40)])
     expect(first.squads).toBe(1)
     expect(late.squads).toBeGreaterThan(25)
+    expect(late.quitters).toBeGreaterThan(2)
     expect(first.presses.length).toBeGreaterThan(8)
-    expect({ ...late, squads: 0 }).toEqual({ ...first, squads: 0 })
+    expect({ ...late, squads: 0, quitters: 0 }).toEqual({ ...first, squads: 0, quitters: 0 })
   })
 })
