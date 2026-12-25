@@ -66,7 +66,8 @@ interface Body {
   moodUntil: number
   blinkAt: number
   inhaling: boolean
-  grow: Spring
+  /** what they were saying when they let go */
+  echo: { call: Call; said: number; at: number } | null
   left: Spring
   right: Spring
   top: Spring
@@ -82,6 +83,10 @@ interface Body {
   /** the shape the bubble had in the last frame, and the point its tail was pointing at */
   shape: string
   aim: Pt
+  /** which of the torn edges it had */
+  tear: number
+  /** when there was one in the picture */
+  seen: number
 }
 
 interface Flyer {
@@ -121,16 +126,24 @@ interface Puff {
 /** A bubble is either pushed against something or it is whole. Nearly whole looks like a printing error. */
 const hurt = (x: number): number => (x > 0.35 ? Math.min(1.25, x) : 0)
 
+/** So long does a bubble hang there when its owner has let go, ms, and so long does it take to shrink. Without that, a key that is hammered makes something large and white flash, in front of a whole crowd. */
+const LINGERS = 220
+const SHRINKS = 140
+/** The card is back a little earlier, behind it: there is never a hole between the two. */
+const VEILED = 120
+/** How much of it is left. */
+const remains = ({ echo }: Body, now: number): number => (echo ? Math.min(1, Math.max(0, 1 - (now - echo.at - LINGERS) / SHRINKS)) : 0)
+
 const to = (x: number, step: number): number => Math.round(x / step) * step
 
 const newBody = (x: number, i: number): Body => ({
   open: new Spring(0, 900, 42), swell: new Spring(0, 160, 20), lean: new Spring(0, 160, 16), hop: new Spring(0, 520, 20), lid: new Spring(0, 900, 60),
   lookX: new Spring(0, 260, 30), lookY: new Spring(0, 260, 30), cheer: new Spring(0, 260, 17), brow: new Spring(0, 260, 28),
-  mood: 'flat', moodUntil: 0, blinkAt: 900 + i * 730, inhaling: false,
-  grow: new Spring(0, 620, 34), left: new Spring(x - 120, 520, 34), right: new Spring(x + 120, 520, 34), top: new Spring(200, 520, 40), bottom: new Spring(320, 520, 40),
+  mood: 'flat', moodUntil: 0, blinkAt: 900 + i * 730, inhaling: false, echo: null,
+  left: new Spring(x - 120, 520, 34), right: new Spring(x + 120, 520, 34), top: new Spring(200, 520, 40), bottom: new Spring(320, 520, 40),
   crushL: new Spring(0, 700, 30), crushR: new Spring(0, 700, 30), card: new Spring(0, 480, 27),
   seated: new Spring(0, 210, 15),
-  face: null, voice: [0, -200], shape: '', aim: [x, 0],
+  face: null, voice: [0, -200], shape: '', aim: [x, 0], tear: 0, seen: -Infinity,
 })
 
 /** The room for a desk sign: the next one is 335 pixels away. */
@@ -188,7 +201,7 @@ export class Stage {
   #height = new Spring(0, 22, 9)
   #table = new Spring(0, 260, 13)
   #room = new Spring(0, 60, 14)
-  #banner: { text: string; tone: Tone; at: number; until: number } | null = null
+  #banner: { text: string; tone: Tone; at: number; until: number; from: number } | null = null
   #shake = 0
   #punch: { x: number; at: number } | null = null
   /** over: when it ended, if that was before its time */
@@ -212,7 +225,8 @@ export class Stage {
     if (this.chairs[seat]?.who !== chair?.who) {
       const b = this.#body(seat)
       b.seated.value = b.seated.v = 0
-      b.face = null
+      b.face = b.echo = null
+      b.seen = -Infinity
     }
     this.chairs[seat] = chair
   }
@@ -230,6 +244,7 @@ export class Stage {
     this.#wave = { index: 0, from: 0, endsAt: 0 }
     this.verdicts.fill(null)
     this.stare = this.chorus = null
+    for (const b of this.#bodies) b.echo = null
   }
 
   /** Somebody comes in on the last chord, or drops out of it. */
@@ -264,11 +279,13 @@ export class Stage {
 
   /** A strip of paper across the bottom, for the one thing somebody needs to know right now. */
   tell(text: string, now: number, ms = 2600, tone: Tone = 'plain'): void {
-    if (this.#banner?.text === text && now < this.#banner.until) {
+    const up = this.#banner !== null && now < this.#banner.until
+    if (up && this.#banner?.text === text) {
       this.#banner.until = now + ms
       return
     }
-    this.#banner = { text, tone, at: now, until: now + ms }
+    // One that takes the place of another is only given a nudge. Otherwise a table full of drummers makes the strip blink.
+    this.#banner = { text, tone, at: now, until: now + ms, from: up ? 0.94 : 0.55 }
   }
 
   hush(): void {
@@ -277,6 +294,11 @@ export class Stage {
 
   telling(now: number): boolean {
     return this.#banner !== null && now < this.#banner.until
+  }
+
+  /** What it said last. */
+  get told(): string {
+    return this.#banner?.text ?? ''
   }
 
   /** The bar along the edge of the table runs from `from` to `until`. */
@@ -308,13 +330,15 @@ export class Stage {
         b.inhaling = false
         b.moodUntil = 0
         b.hop.v += 420
+        this.#speaker = m.seat
+        b.echo = null
+        // It has not gone yet, so they are still talking. A new scene does not blow it up again, either.
+        if (m.at - b.seen < 100) return
         const span = this.#spanOf(m.seat, channel)
         const x = this.#x[m.seat] as number
         // It grows where its tail is going to be, not across the eyes.
         b.left.value = b.right.value = Math.max(span.left, x - 168)
         b.top.value = b.bottom.value = span.bottom
-        b.grow.value = 0.2
-        this.#speaker = m.seat
         return
       }
       case 'cross': {
@@ -334,6 +358,7 @@ export class Stage {
         this.#speaker = m.seat
         return
       case 'stop':
+        this.#body(m.seat).echo = m
         this.#feel(m.seat, m.over ? 'wavy' : 'flat', m.at + 900)
         return
       case 'afterYou':
@@ -348,6 +373,7 @@ export class Stage {
       }
       case 'lost': {
         this.lost.push(m.call)
+        this.#body(m.seat).echo = null
         const x = this.#x[m.seat] as number
         this.#balls.push({ x, y: this.#cardY(m.seat), vx: 90 * wobble(m.call.id * 1.7, 3), vy: -420, r: m.call.urgent ? 50 : 38, turn: 0, spin: 5 * wobble(m.call.id * 2.3, 5), seed: m.call.id, bornAt: m.at })
         this.#feel(m.seat, 'grit', m.at + 900)
@@ -431,12 +457,13 @@ export class Stage {
       const talking = channel.talking(seat)
       const crossed = talking && talkers.length > 1
       const singing = this.chorus?.[seat] != null
-      const flap = singing ? 0.88 + 0.1 * wobble(now / 130, seat * 7 + 1) : talking ? 0.42 + 0.5 * Math.abs(wobble(now / 74, seat * 7 + 1)) + (crossed ? 0.12 : 0) : 0
+      const flap = singing ? 0.88 + 0.1 * wobble(now / 130, seat * 7 + 1) : talking ? 0.42 + 0.5 * Math.abs(wobble(now / 74, seat * 7 + 1)) + (crossed ? 0.12 : 0) : b.echo && now < b.echo.at + LINGERS ? 0.08 : 0
       b.open.to(flap, dt)
       b.swell.to(b.inhaling ? 1 : 0, dt)
       b.hop.to(0, dt)
-      b.grow.to(talking ? 1 : 0, dt)
-      b.card.to(this.cards && chair && channel.hand(seat).length > 0 && !talking ? 1 : 0, dt)
+      if (b.echo && remains(b, now) === 0) b.echo = null
+      const veiled = b.echo !== null && now < b.echo.at + VEILED
+      b.card.to(this.cards && chair && channel.hand(seat).length > 0 && !talking && !veiled ? 1 : 0, dt)
       const span = this.#spanOf(seat, channel)
       if (talking) {
         b.left.to(span.left, dt)
@@ -444,8 +471,10 @@ export class Stage {
         b.top.to(span.top, dt)
         b.bottom.to(span.bottom, dt)
       }
-      b.crushL.to(talking && span.crushL ? 1 : 0, dt)
-      b.crushR.to(talking && span.crushR ? 1 : 0, dt)
+      if (!b.echo) {
+        b.crushL.to(talking && span.crushL ? 1 : 0, dt)
+        b.crushR.to(talking && span.crushR ? 1 : 0, dt)
+      }
       // Everybody looks at whoever is talking. If two are talking, at anything else.
       const target = talkers.length === 1 ? talkers[0] : undefined
       const breath = this.#bodies.findIndex((o, i) => i !== seat && o.inhaling)
@@ -609,20 +638,31 @@ export class Stage {
 
   #drawVoices(ctx: CanvasRenderingContext2D, now: number, take: number, channel: Channel, mouths: readonly Pt[]): void {
     const talkers = channel.talkers
-    for (const seat of talkers) {
+    const echoes = this.#bodies.flatMap(({ echo }, seat) => (echo ? [seat] : []))
+    for (const seat of [...echoes, ...talkers]) {
       const b = this.#body(seat)
-      const call = channel.hand(seat)[0]
+      const call = b.echo?.call ?? channel.hand(seat)[0]
       if (!call) continue
+      b.seen = now
       const [mx, my] = mouths[seat] as Pt
       // The mouth never stops moving. The tail only follows when it has to.
       if (Math.hypot(mx - b.aim[0], my - b.aim[1]) > 14) b.aim = [Math.round(mx), Math.round(my)]
-      const buzz = talkers.length > 1 ? 5 * wobble(now / 31, seat) : 0
+      const crossed = talkers.length > 1 && !b.echo
+      const buzz = crossed ? 5 * wobble(now / 31, seat) : 0
       const span = { left: b.left.value, right: Math.max(b.left.value + 60, b.right.value), top: b.top.value, bottom: Math.max(b.top.value + 40, b.bottom.value) }
-      const i = talkers.indexOf(seat)
+      const i = b.echo ? b.tear : talkers.indexOf(seat)
+      b.tear = i
       const look: BubbleLook = { ...span, tail: [b.aim[0] - 40, b.aim[1] + 2], tailOut: 128, crushL: hurt(b.crushL.value), crushR: hurt(b.crushR.value), tearL: i, tearR: i + 1, urgent: call.urgent }
       const shape = [span.left, span.right, span.top, span.bottom, ...b.aim, 40 * hurt(b.crushL.value), 40 * hurt(b.crushR.value), i, call.id].map(Math.round).join(' ')
       ctx.save()
       ctx.translate(0, buzz)
+      if (b.echo) {
+        // It shrinks where it is. On its way back into the mouth it would light up the face as well.
+        const [x, y, left] = [(span.left + span.right) / 2, (span.top + span.bottom) / 2, remains(b, now)]
+        ctx.translate(x, y)
+        ctx.scale(left, left)
+        ctx.translate(-x, -y)
+      }
       // As long as it is still being blown up, a cel is not worth it.
       if (shape === b.shape) (easel.bubbles[seat] as Cel).lay(ctx, `${shape} ${take}`, [span.left - 70, span.top - 50, span.right - span.left + 140, Math.max(span.bottom, b.aim[1]) - span.top + 90], (pen) => drawBubble(pen, look, seat * 9 + 3, take))
       else drawBubble(ctx, look, seat * 9 + 3, take)
@@ -632,10 +672,10 @@ export class Stage {
       const r = span.right - 70 * hurt(b.crushR.value)
       const others = talkers.filter((s) => s !== seat).map((s) => textOf(channel.hand(s)[0]?.line ?? '')).join(' ')
       const plain = this.title
-      drawWords(ctx, { text: textOf(call.line), said: plain ? undefined : channel.said(seat), noise: talkers.length > 1 && !plain ? others : undefined, colour: call.urgent ? RED : INK, max: plain ? 230 : 88 },
+      drawWords(ctx, { text: textOf(call.line), said: plain ? undefined : (b.echo?.said ?? channel.said(seat)), noise: crossed && !plain ? others : undefined, colour: call.urgent ? RED : INK, max: plain ? 230 : 88 },
         (l + r) / 2, (span.top + span.bottom) / 2, (r - l) * inset, (span.bottom - span.top) * 0.62, seat * 5 + call.id, take)
       const chair = this.chairs[seat]
-      if (chair?.person && !chair.away && !plain) this.#drawMine(ctx, chair.key ?? '?', (l + r) / 2 + (talkers.length > 1 ? 0 : 46), span.bottom - 6, r - l - 20, talkers.length > 1, seat, take)
+      if (chair?.person && !chair.away && !plain && !b.echo) this.#drawMine(ctx, chair.key ?? '?', (l + r) / 2 + (crossed ? 0 : 46), span.bottom - 6, r - l - 20, crossed, seat, take)
       ctx.restore()
     }
     for (let i = 0; i + 1 < talkers.length; i++) {
@@ -693,7 +733,7 @@ export class Stage {
     const b = this.#body(seat)
     const hand = channel.hand(seat)
     const call = hand[0]
-    if (!call || channel.talking(seat) || b.card.value < 0.05) return
+    if (!call || b.card.value < 0.05) return
     const text = textOf(call.line)
     const size = chair.person ? 1.22 : 1
     const w = Math.min(268, 96 + text.length * 11.5) * size
@@ -897,7 +937,7 @@ export class Stage {
     if (!b || now > b.until + 160) return
     const inn = Math.min(1, (now - b.at) / 170)
     const out = Math.min(1, Math.max(0, (b.until + 160 - now) / 160))
-    const pop = inn < 1 ? 0.55 + 0.6 * inn - 0.15 * inn * inn : 1
+    const pop = b.from + ((1 - b.from) * (4 * inn - inn * inn)) / 3
     ctx.save()
     ctx.translate(920, 905 + this.#room.value)
     ctx.rotate(-0.018)
