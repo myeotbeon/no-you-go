@@ -1,6 +1,6 @@
 Simulated squads, not people. 40 of every size.
-1 playing: sit down 4.5 s, mic check 3.7 s, nine clouds 66.7 s, all together 3.7 s, result 4.2 s = 83 s (longest 92); at most 43 squads an hour, 34 if all of them read the result to the end
-2 playing: sit down 7.0 s, mic check 3.7 s, nine clouds 66.1 s, all together 3.7 s, result 4.2 s = 85 s (longest 93); at most 42 squads an hour, 33 if all of them read the result to the end
-3 playing: sit down 7.0 s, mic check 3.7 s, nine clouds 63.4 s, all together 3.6 s, result 4.2 s = 82 s (longest 89); at most 43 squads an hour, 34 if all of them read the result to the end
-4 playing: sit down 7.0 s, mic check 3.7 s, nine clouds 63.1 s, all together 3.6 s, result 4.2 s = 82 s (longest 88); at most 44 squads an hour, 34 if all of them read the result to the end
-5 playing: sit down 7.0 s, mic check 3.7 s, nine clouds 68.6 s, all together 3.6 s, result 4.2 s = 87 s (longest 99); at most 41 squads an hour, 33 if all of them read the result to the end
+1 playing: sit down 4.5 s, mic check 3.8 s, nine clouds 66.7 s, all together 3.7 s, result 4.2 s = 83 s (longest 92); at most 43 squads an hour, 34 if all of them read the result to the end
+2 playing: sit down 7.0 s, mic check 3.8 s, nine clouds 66.1 s, all together 3.7 s, result 4.2 s = 85 s (longest 93); at most 42 squads an hour, 33 if all of them read the result to the end
+3 playing: sit down 7.0 s, mic check 3.8 s, nine clouds 63.4 s, all together 3.6 s, result 4.2 s = 82 s (longest 89); at most 43 squads an hour, 34 if all of them read the result to the end
+4 playing: sit down 7.0 s, mic check 3.8 s, nine clouds 63.1 s, all together 3.6 s, result 4.2 s = 82 s (longest 88); at most 44 squads an hour, 34 if all of them read the result to the end
+5 playing: sit down 7.0 s, mic check 3.8 s, nine clouds 68.6 s, all together 3.6 s, result 4.2 s = 87 s (longest 99); at most 41 squads an hour, 33 if all of them read the result to the end
