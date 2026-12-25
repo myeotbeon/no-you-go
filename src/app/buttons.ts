@@ -1,5 +1,6 @@
 import type { Scope } from '../kernel/scope.ts'
 import type { Button } from '../show/booth.ts'
+import type { Seat } from '../sim/channel.ts'
 import { SEAT_X } from '../stage/stage.ts'
 import type { Glass } from './glass.ts'
 
@@ -96,29 +97,45 @@ export function listenToKeys(scope: Scope, hands: Hands): void {
   })
 }
 
-/** A finger or a mouse on a chair. */
-export function listenToFingers(scope: Scope, glass: Pick<Glass, 'canvas' | 'under'>, hands: Hands): void {
+/** The longest sentence takes 1.7 seconds. Whatever has been on a chair for longer than this is a hand that rests there. */
+const RESTS_AFTER = 2000
+/** Below this there is no chair any more, only a strip to hold. */
+const STRIP = 1000
+
+/**
+ * A finger or a mouse on a chair.
+ *
+ * @param had the chairs that the strip belongs to, if there is one
+ * @param sing whether they are all holding on together: then a hand is as good as a finger
+ */
+export function listenToFingers(scope: Scope, glass: Pick<Glass, 'canvas' | 'under'>, hands: Hands, had: () => readonly Seat[] = () => [], sing = () => false): void {
   const grip = new Grip(hands)
-  const fingers = new Map<number, string>()
+  const fingers = new Map<number, { id: string; at: number }>()
+  const touched = (chair: string): boolean => [...fingers.values()].some(({ id }) => id === chair)
   let inFrontAt = -Infinity
   scope.listen(window, 'focus', () => (inFrontAt = performance.now()))
   scope.listen<PointerEvent>(glass.canvas, 'pointerdown', (e) => {
     // The click that brings the window to the front is not somebody who wants to play.
     if (e.pointerType === 'mouse' && (e.button !== 0 || e.timeStamp - inFrontAt < 300)) return
     e.preventDefault()
-    const [x] = glass.under(e)
-    const seat = SEAT_X.reduce((best, sx, i) => (Math.abs(sx - x) < Math.abs((SEAT_X[best] as number) - x) ? i : best), 0)
+    const [x, y] = glass.under(e)
+    const far = (seat: Seat): number => Math.abs((SEAT_X[seat] as number) - x)
+    const theirs = y > STRIP ? had() : []
+    const seat = (theirs.length > 0 ? theirs : [...SEAT_X.keys()]).reduce((best, each) => (far(each) < far(best) ? each : best))
     // There is one mouse, and it is one person wherever it clicks. A finger is whoever sits in the chair under it.
-    const button: Button = e.pointerType === 'mouse' ? { id: 'mouse', label: 'CLICK', x: seat / 4 } : { id: `touch:${seat}`, label: `P${seat + 1}`, x: seat / 4, seat }
-    fingers.set(e.pointerId, button.id)
+    const button: Button = e.pointerType === 'mouse' ? { id: 'mouse', label: 'CLICK', x: seat / 4 } : { id: `touch:${seat}`, label: `P${seat + 1}`, x: seat / 4, seat, y }
+    // The finger that comes down next to a hand is the one that means it.
+    for (const [pointer, { id, at }] of fingers) if (id === button.id && e.timeStamp - at > RESTS_AFTER && !sing()) fingers.delete(pointer)
+    if (!touched(button.id)) grip.release(button.id, e.timeStamp)
+    fingers.set(e.pointerId, { id: button.id, at: e.timeStamp })
     grip.press(button, e.timeStamp)
   })
   const lift = (e: PointerEvent): void => {
-    const id = fingers.get(e.pointerId)
+    const id = fingers.get(e.pointerId)?.id
     if (!id) return
     fingers.delete(e.pointerId)
     // Some people need two fingers for one chair.
-    if (![...fingers.values()].includes(id)) grip.release(id, e.timeStamp)
+    if (!touched(id)) grip.release(id, e.timeStamp)
   }
   scope.listen<PointerEvent>(window, 'pointerup', lift)
   scope.listen<PointerEvent>(window, 'pointercancel', lift)

@@ -13,6 +13,8 @@ export interface Button {
   x: number
   /** the chair it is on, if it is a finger on a chair */
   seat?: Seat
+  /** how far down the picture it is, if it is a finger */
+  y?: number
 }
 
 export type Cue = 'sit' | 'ready' | 'count' | 'paper' | 'stamp' | 'first' | 'nine' | 'pop' | 'tada'

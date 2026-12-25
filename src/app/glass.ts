@@ -71,8 +71,9 @@ export class Glass {
     // Sharper than the picture was drawn is only slower.
     const [w, h] = (this.#size = this.#shape(innerWidth, innerHeight))
     this.#scale = Math.min(1.25, Math.min(innerWidth / w, innerHeight / h) * devicePixelRatio)
-    this.canvas.width = Math.round(w * this.#scale)
-    this.canvas.height = Math.round(h * this.#scale)
+    // Down, and not up: the last column of dots would only be painted halfway. The hundredth is for 1919.999.
+    this.canvas.width = Math.floor(w * this.#scale + 0.01)
+    this.canvas.height = Math.floor(h * this.#scale + 0.01)
   }
 }
 

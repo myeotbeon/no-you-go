@@ -27,6 +27,8 @@ export const H = 1080
 export const TABLE = 706
 const PLANK = 58
 export const SEAT_X = [250, 585, 920, 1255, 1590] as const
+/** Somebody with this on their desk sign has a finger on the glass, and no key. */
+export const onGlass = (key: string | undefined): boolean => /^P\d$/.test(key ?? '')
 const LEFT = 78
 const RIGHT = 1762
 /** The bubbles end here: to the right of it are the nine clouds. */

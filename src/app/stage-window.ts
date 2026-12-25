@@ -5,6 +5,7 @@ import type { Scope } from '../kernel/scope.ts'
 import type { Booth } from '../show/booth.ts'
 import { Book, isEntry } from '../show/book.ts'
 import { Show } from '../show/show.ts'
+import type { Seat } from '../sim/channel.ts'
 import { lengths } from '../sound/lines.ts'
 import { Speaker } from '../sound/speaker.ts'
 import { drawAside, drawInvite } from '../stage/results.ts'
@@ -119,7 +120,9 @@ export async function openStage(app: Scope): Promise<void> {
     },
   }
   listenToKeys(app, hands)
-  listenToFingers(app, glass, hands)
+  // Under a result there is a strip to hold. Whoever holds it gets a chair back that was theirs, and not one that was empty.
+  const had = (): Seat[] => (show.scene.name === 'result' ? booth.stage.chairs.flatMap((chair, seat) => (chair?.person && !chair.away ? [seat] : [])) : [])
+  listenToFingers(app, glass, hands, had, () => booth.stage.chorus !== null)
   const pads = watchPads(hands)
   stayAwake(app)
   let last = 0

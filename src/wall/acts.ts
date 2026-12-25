@@ -9,7 +9,7 @@ import { hello, newScript } from '../sim/script.ts'
 import { type Press, Replay, type Take } from '../sim/take.ts'
 import { NINE } from '../sim/waves.ts'
 import { drawResults, pose, type Results, RESULTS_READY } from '../stage/results.ts'
-import { type Chair, Stage } from '../stage/stage.ts'
+import { type Chair, onGlass, Stage } from '../stage/stage.ts'
 import type { Highlight } from './sight.ts'
 
 export type Lengths = Readonly<Record<string, number>>
@@ -44,6 +44,7 @@ class Screening {
     this.#take = take
     this.#replay = check ? new Replay(take, [], hello(lengths)) : new Replay(take, NINE, newScript(lengths))
     chairs.forEach((chair, seat) => this.stage.sit(seat, chair))
+    this.stage.touch = chairs.some((chair) => onGlass(chair?.key))
     this.before = this.to(from)
     // Everybody has been sitting there for a while: let the springs come to rest.
     for (let i = 0; i < 30; i++) this.stage.step(0.1, from, this.channel)
