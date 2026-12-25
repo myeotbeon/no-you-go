@@ -137,9 +137,9 @@ That is the habit we are going to keep. When somebody finds a mistake that no to
 
 ## 9. Two strangers from other companies
 
-When everything was finished, we gave it to two AIs that had no part in it, and asked them to be hard on us. Gemini got the film, the pictures and the texts. GPT (gpt-6.3-astra) got the code as well, and ran it.
+When everything was finished, we gave it to two AIs that had no part in it, and asked them to be hard on us. Gemini got the film and the texts. GPT (gpt-6.3-astra) got the pictures and the code as well, and ran it.
 
-By then there were 172 tests and seven inspections, and all of them were happy. GPT found eight mistakes that they had missed. Most of them were the same question in different clothes: *who is at the table, and who has gone?*
+By then there were 172 tests and seven inspections, and all of them were happy. GPT found eight mistakes that they had missed. Three of them were the same question in different clothes: *who is at the table, and who has gone?*
 
 - **A bag on the space bar could play.** Somebody who keeps a key down with nothing more to say looked like somebody who is there. The teammates finished the round, and the bag got 4.0 clouds and a line on the board.
 - **The next visitor was taken for the one before** if they pressed the same key. Then nobody told them how the game works. Most people press the space bar.
@@ -149,18 +149,28 @@ Gemini read like a judge, and counted. Two of our texts did not agree on how man
 
 We did not take their word for it. Every mistake was reproduced with a program of our own before anything was changed, and some of the advice was turned down. GPT did not want anybody to skip the mic check, not even for a second round. We kept that shortcut, for the first four seconds after the game offers it. Then the screen asks who is next.
 
-The repair went in like everything else, as patches through WebStorm: 18 files, no remark ([`9c7c6f2`](../../commit/9c7c6f2), [`085de71`](../../commit/085de71)). Twelve of the tests are new, and every one of them fails on the game from before.
+The repair went in like everything else, as patches through WebStorm: 18 source files, no remark ([`9c7c6f2`](../../commit/9c7c6f2), [`085de71`](../../commit/085de71)). Twelve of the tests are new, and every one of them fails on the game from before.
 
 Then we did not trust the repair. Four new agents got the repaired game: one to break the code, one to play it with a keyboard and with fingers, one to check whether everything we write about it is true, and one to judge it. Four of the things they brought back had been fine before the repair. We had broken them ourselves:
 
 - **Somebody who held their key until the last chord** had pressed nothing for fifteen seconds. So the game thought that they had left, and threw their result away.
-- **Somebody who let go after the game had given them up** wrote something into the list of key presses that no number can say. The whole squad lost its QR code.
-- **A finger on any chair but the middle one** could ask for another round, and get the title.
-- **A beginner who goes on holding** was given up before the sign had told them often enough to let go.
+- **Somebody who let go after the game had given up on them** left something in the list of key presses that cannot be written as a number. The whole squad lost its QR code.
+- **A finger on any chair but the middle one** could ask for another round, and was sent back to the title screen.
+- **A beginner who goes on holding** lost the chair before the sign had told them often enough to let go.
 
-And the finger that we had just put on the right chair was still on the wrong one on a phone that is wider than the picture. We had only tried it on a screen of the right shape.
+And the finger that we had just put on the right chair was still on the wrong one on a phone whose screen is wider than the game. We had only tried it on a screen of the right shape.
 
-So there was a second repair, 14 files, no remark ([`96d0633`](../../commit/96d0633)), with ten more tests and one more mishap. They fail on the game from before, too.
+So there was a second repair, 14 source files, no remark ([`96d0633`](../../commit/96d0633)), with ten more tests and one more mishap. They fail on the game from before, too.
+
+And then three more agents, because the last repair was new code as well. It had broken three things:
+
+- **A hand that rests on the glass** kept the finger next to it from being heard. Two fingers on one chair are one person, we had decided, and that person was already holding.
+- **A squad that gets up in the middle, and leaves a bag on one key,** was on the board again.
+- **Somebody who holds the last chord alone, and adds another key,** cut it short.
+
+They also found something that had been there from the first day, and that anybody can run into who tries the game alone: whoever brushes against a second key while sitting down gets a second chair, and after the round the one piece of advice could be about that empty chair.
+
+The third repair ([`aded8cf`](../../commit/aded8cf)) took nine source files and nine tests. Eight of them fail on the game from before. The ninth is about a mistake that this repair had made itself. The agent found that one before it went in, by reading its own patch once more and asking of every line whom it could hurt.
 
 ## 10. Who caught what
 
@@ -185,7 +195,8 @@ The agent that wrote the code also wrote every mistake in this list. It was sure
 | A bag on the space bar that got onto the board | An AI from another company, which ran the code |
 | A visitor who was taken for the one before them | The same one |
 | Two windows of the game that both talked to the second screen | The same one |
-| Four things that worked until we repaired those three | An agent that was only asked to break the repair |
+| Seven things that worked until a repair broke them | Agents that were only asked to break the repairs |
+| Advice about a chair that nobody was sitting in | One of them, who played alone and touched one key too many |
 | A screen that flashed four times a second under five people who drum on their keys. For people with photosensitive epilepsy, three is the limit | A robot with a light meter ([`tools/flash.mjs`](tools/flash.mjs)), once it had learned to stay until the last chord |
 
 ## 11. For the people who make these tools

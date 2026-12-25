@@ -14,7 +14,7 @@ Waiting for a gap is not enough, though. A red card burns after a few seconds, s
 
 **[Play it in Chrome or Edge](https://myeotbeon.github.io/no-you-go/).** Hold any key. Or [watch the film](https://youtu.be/X3qmGCoQ25E) first (2:51).
 
-Or download [`no-you-go.html`](release/no-you-go/no-you-go.html), the same game in one file of 188 KB. It needs no network, no microphone and no account.
+Or download [`no-you-go.html`](release/no-you-go/no-you-go.html), the same game in one file of 189 KB. It needs no network, no microphone and no account.
 
 - **Alone:** any key you like.
 - **With friends:** everybody holds a key of their own. People are seated the way their fingers lie on the keyboard, as far as the free chairs allow.
