@@ -258,6 +258,11 @@ function drawEyes(ctx: CanvasRenderingContext2D, art: Drawing, pose: Pose, [x, y
   for (const side of [-1, 1] as const) {
     const cx = x + side * r * 1.02
     const cy = y + side * 1.2
+    // Shut for a moment is a lid. Shut because you are singing is a line with a bend in it.
+    if (pose.lid > 0.85 && pose.open > 0.5) {
+      brush(ctx, curve([[cx - r * 0.86, cy + r * 0.3], [cx, cy - r * 0.42], [cx + r * 0.86, cy + r * 0.3]], false), line * 1.05, seed + 33 + side, take, false)
+      continue
+    }
     const ball = circle(cx, cy, r, r * 1.04)
     fill(ctx, ball, PAPER)
     ctx.save()

@@ -66,7 +66,10 @@ export function drawSky(ctx: CanvasRenderingContext2D, height: number, now: numb
     // They fly away before they get to the nine on the right: nobody should have to ask which clouds count.
     const near = Math.min(1, (1740 - x) / 260)
     if ((y > 640 && y < 1300) || near < 0.05) continue
+    // As white as a card they would be one more card.
+    ctx.globalAlpha = 0.38
     drawCloud(ctx, x, y, d.s * near, 60 + k, take)
+    ctx.globalAlpha = 1
   }
 }
 

@@ -56,7 +56,7 @@ export class Encore {
     return this.#apart
   }
 
-  /** What has happened since the last time. The channel has to be there already. */
+  /** Everything since the last time. The channel has to be there already. */
   advance(keys: Keys): Change[] {
     const { now, seats } = keys
     const changes: Change[] = []

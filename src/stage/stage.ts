@@ -195,6 +195,8 @@ export class Stage {
   #cheerUntil = 0
   /** the one bubble that all of them share, and since when it has been there */
   readonly #shout = { left: new Spring(0, 200, 19), right: new Spring(0, 200, 19), bottom: new Spring(0, 200, 24), from: 0 }
+  /** when the last chord was over */
+  #landedAt = -Infinity
   #frame = 0
 
   constructor() {
@@ -247,6 +249,7 @@ export class Stage {
 
   /** ...and that was it. */
   land(now: number): void {
+    this.#landedAt = now
     this.#table.v += 420
     this.#shake = 0.5
     for (const seat of this.chairs.keys()) this.#feel(seat, 'smile', now + 1500)
@@ -508,7 +511,8 @@ export class Stage {
       for (const cel of [...easel.bubbles, easel.altimeter]) cel.wipe()
     }
     const height = this.#height.value
-    drawSky(ctx, height, now, take, this.room === 0)
+    // Behind the one bubble that is everybody's there is nothing that looks like another one.
+    drawSky(ctx, height, now, take, this.room === 0 && !this.chorus)
     ctx.save()
     ctx.translate(0, this.#room.value)
     if (this.#shake > 0.01) ctx.translate(10 * this.#shake * wobble(now / 23, 1), 8 * this.#shake * wobble(now / 19, 2))
@@ -556,7 +560,7 @@ export class Stage {
     this.#drawSaid(ctx, now, take)
   }
 
-  /** Everything that has been heard is what they are standing on. The last few still shine; the rest takes on the colour of the sky. */
+  /** Everything that has been heard is what they are standing on. The last few still shine, until all of them sing; the rest takes on the colour of the sky. */
   #drawPile(ctx: CanvasRenderingContext2D, height: number, now: number): void {
     const { base } = skyAt(height)
     const whole = (p: Puff): OffscreenCanvas => p.print.of('', (pen) => printPuff(pen, p))
@@ -568,11 +572,12 @@ export class Stage {
       ctx.drawImage(sheet, -PUFF_W / 2 - 30, -PUFF_H / 2 - 24)
       ctx.restore()
     }
-    const old = this.#pile.slice(0, -5)
+    const shining = Math.max(0, this.#pile.length - (this.chorus ? 0 : 5))
+    const old = this.#pile.slice(0, shining)
     // The sky changes for all of them at once, and that is more than one frame can print.
     let ink = 3
     for (const p of old.reverse()) lay(p, p.faded.of(base, (pen) => fade(pen, whole(p), base), !p.faded.is(base) && ink-- <= 0))
-    for (const p of this.#pile.slice(-5)) lay(p, whole(p))
+    for (const p of this.#pile.slice(shining)) lay(p, whole(p))
   }
 
   #drawFigure(ctx: CanvasRenderingContext2D, who: Name, seat: Seat, now: number, take: number, channel: Channel): void {
@@ -644,9 +649,12 @@ export class Stage {
     if (singers.length === 0) return
     const [left, right, bottom] = [this.#shout.left.value, this.#shout.right.value, this.#shout.bottom.value]
     const span = { left, right, top: 40, bottom }
-    const chorus = singers.map((seat): Pt => [Math.round((mouths[seat] as Pt)[0]), Math.round((mouths[seat] as Pt)[1])])
+    // The tails end beside the mouths, not in them.
+    const chorus = singers.map((seat): Pt => [Math.round((mouths[seat] as Pt)[0]) - 40, Math.round((mouths[seat] as Pt)[1]) + 2])
     const shape = [left, right, bottom, ...chorus.flat()].map(Math.round).join(' ')
-    ;(easel.bubbles[0] as Cel).lay(ctx, `${shape} ${take}`, [left - 70, -20, right - left + 140, Math.max(...chorus.map(([, y]) => y)) + 60], (pen) => drawBubble(pen, { ...span, chorus, tailOut: 128, weight: 13 }, 5, take))
+    const from = Math.min(left, ...chorus.map(([x]) => x)) - 70
+    const to = Math.max(right, ...chorus.map(([x]) => x)) + 70
+    ;(easel.bubbles[0] as Cel).lay(ctx, `${shape} ${take}`, [from, -20, to - from, Math.max(...chorus.map(([, y]) => y)) + 60], (pen) => drawBubble(pen, { ...span, chorus, tailOut: 88, weight: 13 }, 5, take))
     const text = `Let’s g${'o'.repeat(1 + Math.max(0, Math.min(8, Math.floor((now - this.#shout.from) / 270))))}!`
     drawWords(ctx, { text, max: 230 }, (left + right) / 2, (span.top + bottom) / 2, (right - left) * 0.84, (bottom - span.top) * 0.86, 3, take)
   }
@@ -658,7 +666,7 @@ export class Stage {
     const kw = Math.max(62, ctx.measureText(key).width + 34)
     ctx.font = `46px ${FACE}`
     const w = kw + (words ? 14 + ctx.measureText(words).width : 0)
-    const s = Math.min(1, room / w)
+    const s = Math.max(0.65, Math.min(1, room / w))
     ctx.save()
     ctx.translate(x, y)
     ctx.scale(s, s)
@@ -860,7 +868,10 @@ export class Stage {
 
   /** What somebody should do with their finger right now, and whether it cannot wait. */
   #prompt(seat: Seat, held: number, channel: Channel): [words: string, alarm: boolean] {
-    if (this.chorus) return held > 0 ? ['keep holding', false] : ['hold!', true]
+    if (this.chorus) {
+      const since = channel.now - this.#landedAt
+      return this.chorus[seat] != null ? ['keep holding', false] : since >= 0 && since < 1000 ? ['heard!', false] : ['hold!', true]
+    }
     if (channel.talking(seat)) return channel.talkers.length === 1 ? ['keep holding', false] : this.checking ? ['louder!', false] : ['let go?', true]
     if (channel.hand(seat).length === 0) return [held > 0 ? 'ready' : 'nothing yet', false]
     return held > 600 ? ['now let go', true] : ['hold to talk', false]
@@ -947,14 +958,23 @@ export class Stage {
       ctx.fill()
       ctx.clip()
       ctx.fillStyle = goal ? '#ffcf0f' : PAPER
-      ctx.fillRect(x - 60, y + 24 * s - 56 * s * share, 120, 80)
+      const level = y + 24 * s - 56 * s * share
+      ctx.fillRect(x - 60, level, 120, 80)
       ctx.restore()
       brush(ctx, shape, 6.5, 200 + i, take)
       ctx.font = `${goal ? 42 : 30}px ${FACE}`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.fillStyle = share > 0.55 ? INK : goal ? '#ffcf0f' : PAPER
-      ctx.fillText(String(i + 1), x, y - 2)
+      // Dark as far as the cloud is full, light above that. The one that is filling up is the one everybody looks at.
+      for (const [colour, top, high] of [[goal ? '#ffcf0f' : PAPER, level - 120, 120], [INK, level, 120]] as const) {
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(x - 60, top, 120, high)
+        ctx.clip()
+        ctx.fillStyle = colour
+        ctx.fillText(String(i + 1), x, y - 2)
+        ctx.restore()
+      }
     }
     // Two flags that nearly touch are one flag.
     if (this.last > 0 && Math.abs(this.last - this.record) > 0.45) drawFlag(ctx, this.last, 'last', '#ffcf0f', INK)

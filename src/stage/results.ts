@@ -23,7 +23,7 @@ export interface Results {
   verdicts: Verdict[]
 }
 
-const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five']
+export const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five'] as const
 
 /** From here on a held key means "again". */
 export const RESULTS_READY = 4200
@@ -39,7 +39,8 @@ export function pose(stage: Stage, r: Pick<Results, 'height' | 'first' | 'better
   stage.cards = stage.altimeter = stage.checking = false
   stage.chorus = null
   stage.room = 236
-  stage.cheer(now - t + (r.height > 8.999 ? 60_000 : r.first ? 5000 : r.better ? 2500 : 0))
+  // Whoever has something to be glad about is still glad when the second page is up. That is the one they photograph.
+  stage.cheer(now - t + (r.height > 8.999 || r.first ? 60_000 : r.better ? 12_000 : 0))
   const guilty = r.verdicts.findIndex((v) => v.worst)
   // The one that hurts comes last.
   const order = [...r.verdicts.keys()].sort((a, b) => Number(a === guilty) - Number(b === guilty))

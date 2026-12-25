@@ -1,5 +1,6 @@
 import type { Channel } from '../sim/channel.ts'
 import { Encore } from '../sim/encore.ts'
+import { COUNT } from '../stage/results.ts'
 import type { Stage } from '../stage/stage.ts'
 import type { Ears } from './booth.ts'
 
@@ -41,9 +42,9 @@ export class Finale {
       ears.cue('tada', now + AFTER)
     }
     const { apart } = this.#encore
-    const alone = stage.chairs.filter((chair) => chair?.person && !chair.away).length < 2
-    if (this.#said || (alone ? stage.chorus?.includes(null) : apart === null)) return
+    const here = stage.chairs.filter((chair) => chair?.person && !chair.away).length
+    if (this.#said || (here < 2 ? stage.chorus?.includes(null) : apart === null)) return
     this.#said = true
-    stage.tell(alone || apart === null ? 'All five at once!' : `${(apart / 1000).toFixed(2)} s apart!`, now, 2400, 'good')
+    stage.tell(here < 2 || apart === null ? 'All five at once!' : `${COUNT[here]} of you, ${(apart / 1000).toFixed(2)} s apart!`, now, 2400, 'good')
   }
 }
