@@ -19,17 +19,23 @@ const { browser, stage, wall, problems } = await openBooth(() => {
   })
   const linear = Float32Array.from({ length: 256 }, (_, i) => (i / 255 <= 0.04045 ? i / 255 / 12.92 : ((i / 255 + 0.055) / 1.055) ** 2.4))
 
-  /** Every third by third of the screen of which at least a quarter is like this. */
-  function large(is) {
-    const blocks = new Uint16Array(COLUMNS * ROWS)
-    for (let dot = 0; dot < W * H; dot++) if (is(dot)) blocks[COLUMNS * Math.floor(dot / W / BLOCK_H) + Math.floor((dot % W) / BLOCK_W)]++
+  const ENOUGH = (W * H) / 9 / 4
+  const block = Uint16Array.from({ length: W * H }, (_, dot) => COLUMNS * Math.floor(dot / W / BLOCK_H) + Math.floor((dot % W) / BLOCK_W))
+  const blocks = new Uint16Array(COLUMNS * ROWS)
+  /** the way in which every dot has just gone, if it has */
+  const just = new Int8Array(W * H)
+
+  /** Every third by third of the screen of which at least a quarter has just gone this way, for at least the so many-th time. */
+  function large(way, changes, often) {
+    blocks.fill(0)
+    for (let dot = 0; dot < W * H; dot++) if (just[dot] === way && changes[dot] >= often) blocks[block[dot]]++
     const [wide, high] = [COLUMNS / 3, ROWS / 3]
     const found = []
     for (let y = 0; y + high <= ROWS; y++) {
       for (let x = 0; x + wide <= COLUMNS; x++) {
         let dots = 0
         for (let j = y; j < y + high; j++) for (let i = x; i < x + wide; i++) dots += blocks[COLUMNS * j + i]
-        if (dots >= (W * H) / 9 / 4) found.push([x * BLOCK_W, y * BLOCK_H])
+        if (dots >= ENOUGH) found.push([x * BLOCK_W, y * BLOCK_H])
       }
     }
     return found
@@ -49,25 +55,28 @@ const { browser, stage, wall, problems } = await openBooth(() => {
       this.when[dot] = t
       this.counts[dot] = 0
     }
-    /** Together is within a sixth of a second. At three flashes a second, that is how long half a flash takes. */
     look(t) {
-      while (this.last[0]?.t <= t - 1000) for (const dot of this.last.shift().dots) this.changes[dot]--
+      const { way, when, counts, changes, last } = this
+      while (last[0]?.t <= t - 1000) for (const dot of last.shift().dots) changes[dot]--
+      // Together is within a sixth of a second. At three flashes a second, that is how long half a flash takes.
+      const turned = [0, 0, 0]
+      for (let dot = 0; dot < W * H; dot++) turned[1 + (just[dot] = when[dot] > t - 1000 / 6 ? way[dot] : 0)]++
       const dots = []
-      for (const way of [1, -1]) {
-        const turns = (dot) => this.way[dot] === way && this.when[dot] > t - 1000 / 6
-        for (const [x, y] of large(turns)) {
+      for (const side of [1, -1]) {
+        if (turned[1 + side] < ENOUGH) continue
+        for (const [x, y] of large(side, changes, 0)) {
           for (let j = y; j < y + H / 3; j++) {
             for (let dot = j * W + x; dot < j * W + x + W / 3; dot++) {
-              if (this.counts[dot] || !turns(dot)) continue
-              this.counts[dot] = 1
-              this.changes[dot]++
+              if (counts[dot] || just[dot] !== side) continue
+              counts[dot] = 1
+              changes[dot]++
               dots.push(dot)
             }
           }
         }
-        while (large((dot) => turns(dot) && this.changes[dot] > this.most).length > 0) this.most++
+        while (large(side, changes, this.most + 1).length > 0) this.most++
       }
-      this.last.push({ t, dots })
+      last.push({ t, dots })
     }
   }
 

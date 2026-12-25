@@ -582,12 +582,20 @@ export class Stage {
     drawSky(ctx, height, now, take, this.room === 0 && !this.chorus)
     ctx.save()
     ctx.translate(0, this.#room.value)
-    if (this.#shake > 0.01) ctx.translate(10 * this.#shake * wobble(now / 23, 1), 8 * this.#shake * wobble(now / 19, 2))
+    // By less than the outlines are wide. Any more, and all of them flash.
+    if (this.#shake > 0.01) ctx.translate(5 * this.#shake * wobble(now / 40, 1), 5 * this.#shake * wobble(now / 33, 2))
     this.#drawGround(ctx, height, take)
     const lift = this.#table.value
+    // What has been said lies still, and the table comes down on it. That much small print going past would flash as well.
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(-100, TABLE + PLANK / 2 + lift, W + 200, H)
+    ctx.clip()
+    ctx.translate(0, -this.#room.value)
+    this.#drawPile(ctx, height, now)
+    ctx.restore()
     ctx.save()
     ctx.translate(0, lift)
-    this.#drawPile(ctx, height, now)
     this.#drawTable(ctx, now, take, channel)
     const mouths = this.chairs.map((chair, seat): Pt => {
       const b = this.#body(seat)
