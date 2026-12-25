@@ -14,8 +14,8 @@ const UNHEARD: Box = { x: 566, y: 804, w: 1320, h: 242 }
 export const YELLOW = '#ffcf0f'
 const FAINT = '#75674c'
 export const WALLPAPER = '#efe6d0'
-const ROWS = 6
-const ROW = 94
+const ROWS = 5
+const ROW = 113
 
 export const frame = ({ x, y, w, h }: Box): Line => curve([[x, y, 1], [x + w / 2, y - 2], [x + w, y, 1], [x + w + 1, y + h / 2], [x + w, y + h, 1], [x + w / 2, y + h + 2], [x, y + h, 1], [x - 1, y + h / 2]], true, 40)
 
@@ -71,7 +71,7 @@ function drawBest(ctx: CanvasRenderingContext2D, best: Row | undefined, table: T
 function drawRow(ctx: CanvasRenderingContext2D, row: Row, y: number, newest: boolean, take: number): void {
   const { x, w } = LIST
   if (newest) {
-    const strip = curve([[x - 14, y - 1, 1], [x + w * 0.4, y - 5], [x + w + 14, y - 2, 1], [x + w + 4, y + 45, 1], [x + w + 15, y + 94, 1], [x + w * 0.5, y + 97], [x - 13, y + 95, 1], [x - 3, y + 46, 1]], true, 30)
+    const strip = curve([[x - 14, y - 1, 1], [x + w * 0.4, y - 5], [x + w + 14, y - 2, 1], [x + w + 4, y + 55, 1], [x + w + 15, y + 113, 1], [x + w * 0.5, y + 116], [x - 13, y + 114, 1], [x - 3, y + 56, 1]], true, 30)
     ctx.lineJoin = 'round'
     ctx.lineWidth = 9
     ctx.strokeStyle = PAPER
@@ -84,23 +84,24 @@ function drawRow(ctx: CanvasRenderingContext2D, row: Row, y: number, newest: boo
   ctx.textAlign = 'center'
   ctx.fillStyle = newest ? INK : FAINT
   ctx.font = `${row.rank > 99 ? 28 : row.rank > 9 ? 36 : 44}px ${FACE}`
-  ctx.fillText(String(row.rank), x + 44, y + 47)
-  block(ctx, row.name, x + 84, y + 10, 290, 54, 29, INK)
+  ctx.fillText(String(row.rank), x + 44, y + 56)
+  block(ctx, row.name, x + 84, y + 8, 300, 72, 35, INK)
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
-  ctx.font = `20px ${FACE}`
+  ctx.font = `26px ${FACE}`
   ctx.fillStyle = newest ? INK : FAINT
-  ctx.fillText(newest ? `just now, ${people(row.people)}` : `${clock(row.at)}, ${people(row.people)}`, x + 85, y + 75)
+  ctx.fillText(newest ? `just now, ${people(row.people)}` : `${clock(row.at)}, ${people(row.people)}`, x + 85, y + 94)
   ctx.textAlign = 'right'
   ctx.font = `62px ${FACE}`
   ctx.fillStyle = INK
-  ctx.fillText(row.height > 8.999 ? '9' : row.height.toFixed(1), x + w - 18, y + 48)
+  ctx.fillText(row.height > 8.999 ? '9' : row.height.toFixed(1), x + w - 18, y + 57)
   ctx.textAlign = 'left'
 }
 
-const RULES = ['Hold a key to talk.', 'Let go to listen.', 'Two at once, and nobody hears either.'] as const
+export const RULES = ['Hold a key to talk.', 'Let go to listen.', 'Two at once, and nobody hears either.'] as const
 
-function drawList(ctx: CanvasRenderingContext2D, { boards, newest, squads, people }: Sight, table: Table, take: number): void {
+/** @param chase the best is not above, but the last */
+function drawList(ctx: CanvasRenderingContext2D, { boards, newest, squads, people }: Sight, table: Table, chase: boolean, take: number): void {
   const { x, y, w, h } = LIST
   fill(ctx, frame(LIST), PAPER)
   brush(ctx, frame(LIST), 10, 620, take)
@@ -109,8 +110,8 @@ function drawList(ctx: CanvasRenderingContext2D, { boards, newest, squads, peopl
     RULES.forEach((rule, i) => block(ctx, rule, x + 34, y + 34 + i * 186, w - 68, 170, 72, i === 2 ? RED : INK))
     return
   }
-  // The best is above, in big. If the newest squad did not make the list, it still gets the last line.
-  const others = board.slice(1, ROWS + 1)
+  // Whoever is above, in big, is not in the list as well. If the newest squad did not make it, it still gets the last line.
+  const others = chase ? board.slice(0, ROWS) : board.slice(1, ROWS + 1)
   const listed = tableOf(newest.people) !== table || newest.rank === 1 || others.some((row) => row.at === newest.at)
   const rows = listed ? others : [...others.slice(0, ROWS - 1), newest]
   rows.forEach((row, i) => drawRow(ctx, row, y + 10 + i * ROW, row.at === newest.at, take))
@@ -140,8 +141,8 @@ const BLANK_TOO = ['', 'Room for things', 'nobody hears.'].map((text) => ({ text
 export interface Unheard {
   count: number
   papers: { text: string; sign: string }[]
-  /** pin the one rule there is on top of them */
-  rule: boolean
+  /** pinned on top of them, if there is anything to say */
+  rule: string
 }
 
 function drawUnheard(ctx: CanvasRenderingContext2D, { count, papers, rule }: Unheard, take: number): void {
@@ -163,7 +164,7 @@ function drawUnheard(ctx: CanvasRenderingContext2D, { count, papers, rule }: Unh
   if (!rule) return
   ctx.save()
   paper(ctx, x + 590, y + h / 2 - 2, 286, 208, -0.03, 57, take, YELLOW)
-  block(ctx, RULES[2], 0, -92, 250, 184, 44, INK, 'center')
+  block(ctx, rule, 0, -92, 250, 184, 44, INK, 'center')
   ctx.restore()
 }
 
@@ -178,7 +179,7 @@ export function drawPage(ctx: CanvasRenderingContext2D, sight: Sight, table: Tab
   const last = chase ? sight.lasts[table] : null
   drawBest(ctx, last ?? sight.boards[table][0], table, last !== null, take)
   if (code) drawTakeHome(ctx, code, take)
-  else drawList(ctx, sight, table, take)
+  else drawList(ctx, sight, table, last !== null, take)
   drawUnheard(ctx, unheard, take)
 }
 

@@ -91,8 +91,8 @@ export interface Session {
 
 /** What is going on at the table. The wall plays it again from the keys alone, a moment later. */
 export class LiveAct implements Act {
-  readonly title: string
   readonly told = true
+  readonly #name: string
   readonly #take: Take
   readonly #check: boolean
   readonly #screen: Screening
@@ -110,7 +110,7 @@ export class LiveAct implements Act {
    * @param ears the wall hangs next to the loudspeaker of the stage and has none of its own
    */
   constructor({ name, take, t, check }: Session, chairs: readonly (Chair | null)[], heights: { record: number; last: number }, lengths: Lengths, ears = DEAF) {
-    this.title = check ? 'Mic check!' : name
+    this.#name = check ? 'Mic check!' : name
     this.#take = take
     this.#check = check
     this.#known = t
@@ -128,8 +128,18 @@ export class LiveAct implements Act {
     this.#ears = ears
   }
 
+  /** It is all over, and now all of them are talking. */
+  get together(): boolean {
+    return this.#finale !== null
+  }
+
+  /** The two plaques are in the corners, and that is where the last bubble needs all the room there is. */
+  get title(): string {
+    return this.together ? '' : this.#name
+  }
+
   get note(): string {
-    return this.#check ? '' : this.#finale ? 'All of them, on purpose' : this.#cut || `${this.#screen.channel.height.toFixed(1)} of nine clouds`
+    return this.#check || this.together ? '' : this.#cut || `${this.#screen.channel.height.toFixed(1)} of nine clouds`
   }
 
   get over(): boolean {
@@ -256,7 +266,8 @@ export class ReplayAct implements Act {
     this.#clash = clash
     this.#polite = polite
     this.#mine = mine
-    this.title = mine ? `${name}, once more, slowly` : `${clockTime(at)}, ${name}`
+    // They know who they are, and their name is on the list next to it. The bubbles that this is about go all the way up.
+    this.title = mine ? 'Once more, slowly' : `${clockTime(at)}, ${name}`
     // A moment lasts about three seconds on the wall, whatever it lasted at the table.
     const shown = polite ? 900 : clash.ms
     this.#rate = Math.min(1, Math.max(0.2, shown / 3000))
