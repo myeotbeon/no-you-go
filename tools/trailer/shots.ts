@@ -264,7 +264,7 @@ export class Portraits implements Shot {
     ctx.restore()
     const inn = ease(since / 150)
     const speaking = since > 130 && since < 130 + one.ms
-    const pose: Pose = { ...AT_REST, open: speaking ? 0.45 + 0.5 * Math.abs(wobble(t / 74, 3)) : 0, look: [-0.5, -0.1], mouth: 'smile', lid: speaking ? -0.8 : 0, hop: 18 * Math.max(0, 1 - since / 260), swell: Math.max(0, 1 - since / 200) }
+    const pose: Pose = { ...AT_REST, open: speaking ? 0.6 + 0.2 * Math.abs(wobble(t / 130, 3)) : 0, look: [-0.5, -0.1], mouth: 'smile', lid: speaking ? -0.8 : 0, hop: 18 * Math.max(0, 1 - since / 260), swell: Math.max(0, 1 - since / 200) }
     const art = ART[one.who]
     const size = Math.min(2.15, 690 / ((art.height + 60) * art.scale))
     ctx.save()

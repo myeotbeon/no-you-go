@@ -66,10 +66,16 @@ const between = <K extends string>(a: Record<K, number>, b: Record<K, number>, k
 /** What the recordings of a shot have to show at a moment of it. In between it goes as fast as it has to. */
 export type Plan = readonly (readonly [shot: number, live: number])[]
 
+/** Many times faster than it was, one picture after the other would only flicker. So it goes from one moment to the next, and stays there for as long as one needs to see it, ms. */
+const GLANCE = 340
+
 export function follow(plan: Plan, t: number): number {
   const i = Math.min(plan.length - 2, Math.max(0, plan.findLastIndex(([shot]) => shot <= t)))
   const [a, b] = [plan[i], plan[i + 1]] as [Plan[number], Plan[number]]
-  return b[0] === a[0] ? b[1] : a[1] + ((t - a[0]) * (b[1] - a[1])) / (b[0] - a[0])
+  if (b[0] === a[0]) return b[1]
+  const speed = (b[1] - a[1]) / (b[0] - a[0])
+  const since = t - a[0]
+  return a[1] + speed * (speed > 4 ? since - (since % GLANCE) : since)
 }
 
 /** The two windows of the booth, filmed by the browser while they ran. After `near` the camera goes to the table. */
@@ -122,7 +128,11 @@ export class Live implements Shot {
     if (k < 0.02) {
       note(ctx, 'The finished file, filmed in a browser.', 1540, 726)
       note(ctx, 'No network. The fingers are a script.', 1540, 764)
-    } else if (k > 0.98) note(ctx, 'The finished file, in a browser.', table.x + 800, table.y + table.h + 34)
+    } else if (k > 0.98) {
+      note(ctx, 'The finished file, in a browser.', table.x + 800, table.y + table.h + 34)
+      // That one is where the narrator talks.
+      if ((this.#now > 12_000 && this.#now < 16_100) || this.#now > 19_800) note(ctx, 'After an hour of squads: still 60 fps.', table.x + 800, table.y + table.h + 72)
+    }
 
     const held = new Map<string, number>()
     for (const { at, key, down } of log.keys) {

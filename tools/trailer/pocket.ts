@@ -27,7 +27,7 @@ function capsule(x: number, y: number, w: number, h: number): Line {
   return [...end(x + w - r, -Math.PI / 2), ...end(x + r, Math.PI / 2)]
 }
 
-/** The second page of a result, and the telephone of somebody who has scanned it: out of the number in the code and nothing else. */
+/** The second page of a result, and the phone of somebody who has scanned it: out of the number in the code and nothing else. */
 export class Pocket implements Shot {
   /** how long the number is */
   readonly digits: number
@@ -37,7 +37,7 @@ export class Pocket implements Shot {
   readonly #rises: number
   #t = 0
 
-  /** @param heard from when to when one can hear the telephone, @param from where in the minute it begins, all in ms */
+  /** @param heard from when to when one can hear the phone, @param from where in the minute it begins, all in ms */
   constructor(desk: Desk, cut: Cut, options: GameOptions, { rises, heard, from }: { rises: number; heard: readonly [number, number]; from: number }) {
     this.#cut = cut
     this.#rises = rises
@@ -76,7 +76,8 @@ export class Pocket implements Shot {
   draw(ctx: CanvasRenderingContext2D, now: number): void {
     this.#table.draw(ctx)
     const take = boil(now)
-    if (this.#t > 1000) sticker(ctx, `The whole minute: ${this.digits} digits.`, 990, 634, -0.01, 44, take, '#ffcf0f', 1.24 + 0.22 * Math.max(0, 1 - (this.#t - 1000) / 110))
+    const says = this.#t > 5000 ? 'It works from this film, too.' : `The whole minute: ${this.digits} digits.`
+    if (this.#t > 1000) sticker(ctx, says, 990, 634, -0.01, 44, take, '#ffcf0f', 1.24 + 0.22 * Math.max(0, 1 - (this.#t - 1000) / 110))
     const x = Math.min(1, Math.max(0, (this.#t - this.#rises) / 460))
     if (x <= 0) return
     const up = 1 - (1 - x) ** 3

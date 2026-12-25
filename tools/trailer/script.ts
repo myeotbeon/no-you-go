@@ -32,7 +32,7 @@ export function write(reel: Reel, desk: Desk, nobody: Book): void {
   // ---- what it is for, and what it looks like
   reel.cut((cut) => new Hands(desk, cut, ['lag', 'also', 'dash', 'tank', 'um'], [4900, 5240, 5580, 5920, 6260]), (cut) => {
     cut.wait(250).say('You can train your aim alone. Talking takes a team.', 250)
-    cut.strip('A booth game for one to five people. About a minute a round.', 3500, 150, 76, true)
+    cut.strip('For the Cloud9 booth: one to five people, ninety seconds a squad.', 3500, 120, 76, true)
     cut.say('One keyboard, and everybody gets one button.', 300)
   })
   // ---- the only rule there is
@@ -46,7 +46,7 @@ export function write(reel: Reel, desk: Desk, nobody: Book): void {
   reel.cut((cut) => new Game(desk, cut, { people: 1, seed: 'red 5', at: 20.6, manner: { rude: 0 }, keyboard: true }), (cut) => cut.wait(620).halt('Red burns. It goes first.').wait(3200))
   // ---- five who do not listen, and what the game has to say to them
   reel.cut((cut) => new Game(desk, cut, { ...LOUD, at: 43, keyboard: true }), (cut) => {
-    cut.wait(4300).strip('LAG said "Run!" Nobody heard it.', 5400).halt('In a match, that was the call you needed.').wait(2700)
+    cut.wait(4300).strip('Q said "Run!" Nobody heard it.', 5400).halt('In a match, that was the call you needed.').wait(2700)
   })
   reel.cut((cut) => new Game(desk, cut, { ...LOUD, scene: 'result', at: 1.4 }), (cut) => cut.wait(300).say('Then it tells you the one thing that went wrong.').until(5500))
   // ---- five who do: their last cloud, the last chord, and what they got
@@ -57,7 +57,7 @@ export function write(reel: Reel, desk: Desk, nobody: Book): void {
   // ---- who else is there
   reel.cut((cut) => new Game(desk, cut, { people: 2, seed: 'two 1', scene: 'join', at: 1.6, manner: { lag: 260 }, spread: 2200 }), (cut) => cut.wait(1900).halt('Only two of you? The game plays the others.').wait(500))
   const order: [Name, number][] = [['tank', 2], ['dash', 2], ['um', 0], ['essay', 1]]
-  reel.cut((cut) => new Portraits(desk, cut, order, 1060), (cut) => cut.wait(1060 * order.length))
+  reel.cut((cut) => new Portraits(desk, cut, order, 1060), (cut) => cut.strip('Every round draws four of eight.', 4100, 74, 980, true).wait(1060 * order.length))
   // ---- the real thing: both windows, as the browser filmed them. In between it runs through a whole round.
   const { live } = desk
   if (live) {
@@ -73,7 +73,7 @@ export function write(reel: Reel, desk: Desk, nobody: Book): void {
   }
   // ---- the wall
   reel.cut((cut) => new Behind(desk, cut, nobody, { people: 5, seed: 'wall 23', after: 1.6 }), (cut) => {
-    cut.corner('right', 700).wait(300).strip("Today's best.", 3600, 74, 932, true).strip('No Wi-Fi needed.', 3600, 74, 1006, true)
+    cut.corner('right', 700).wait(300).strip('Robots, so far.', 8200, 74, 932, true).strip('No Wi-Fi needed.', 3600, 74, 1006, true)
     cut.say('The people behind you see who they have to beat.', 500)
     cut.say('And your most awkward moment.', 250).say('Slowly.', 0, { hold: 2.4 }).until(8600)
   })
@@ -87,13 +87,14 @@ export function write(reel: Reel, desk: Desk, nobody: Book): void {
     cut.wait(250).say('The second screen gets no pictures. It gets every key, and plays the round again.')
     cut.strip('So we taught WebStorm:', 3700, 1150, 470, true).strip('no clocks in the rules.', 3700, 1150, 548, true).until(9300)
   })
-  reel.cut((cut) => new Ide(cut, 'ide-patch', [[0, 2500], [3700, 6200], [3900, 9300], [6000, 11_400]], { x: 60, y: 250, w: 1130 }, 300), (cut) => {
-    cut.corner('right', 640).wait(200).say('An agent writes.').strip('A real patch, on its way in.', 4300, 1150, 610, true)
-    cut.until(3000).say('The editor has the last word.').until(6000)
+  reel.cut((cut) => new Ide(cut, 'ide-patch', [[0, 2000], [4200, 6200], [4400, 9300], [6900, 11_800]], { x: 60, y: 250, w: 1130 }, 300), (cut) => {
+    cut.corner('right', 640).wait(200).strip('Its patch goes in through', 2300, 1150, 610, true).strip("WebStorm's MCP server.", 2300, 1150, 688, true).say('An agent writes.')
+    cut.until(2700).strip('No such name, says WebStorm.', 1600, 160, 690, true).until(3500).say('The editor has the last word.')
+    cut.until(4500).strip('The next patch brings it.', 2200, 160, 690, true).until(6900)
   })
   reel.cut((cut) => new Ide(cut, 'ide-debugger', [[0, 1000], [6000, 9500]], { x: 100, y: 230, w: 1330 }, 1500), (cut) => {
     cut.wait(200).say('Here I told somebody the wrong thing.', 300)
-    cut.strip('Seat 2 did what I said.', 3400, 1090, 850, true).strip('The debugger proved it.', 3400, 1090, 928, true).until(6000)
+    cut.strip('I said "hold", then "let go".', 3400, 1090, 850, true).strip('The debugger proved it.', 3400, 1090, 928, true).until(6000)
   })
   // ---- the last word: this time everybody lets it finish
   const speech = [hi, lineOf('The best thing you can do with a microphone...'), lineOf('...is let go of it.')]
