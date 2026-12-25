@@ -67,7 +67,7 @@ if (what === 'tools') {
 } else if (what === 'patch') console.log(await call('apply_patch', { input: readFileSync(rest[0], 'utf8') }))
 else if (what === 'call') console.log(await call(rest[0], JSON.parse(rest[1] ?? '{}')))
 else {
-  const files = (rest.length > 0 ? rest : changed()).filter((file) => /\.(ts|mjs|html)$/.test(file))
+  const files = (rest.length > 0 ? rest : changed()).filter((file) => /^(?!release\b).*\.(ts|mjs|html)$/.test(file))
   const remarks = []
   for (let i = 0; i < files.length; i += 20) remarks.push(...(await ask(files.slice(i, i + 20))))
   for (const remark of remarks) console.log(remark)
