@@ -229,6 +229,53 @@ describe('A visit', () => {
   })
 })
 
+describe('The strip under the table', () => {
+  const listening = (stage: Stage): string[] => {
+    const told: string[] = []
+    const tell = stage.tell.bind(stage)
+    stage.tell = (text, ...rest) => {
+      told.push(text)
+      tell(text, ...rest)
+    }
+    return told
+  }
+
+  it('does not tell somebody to let go who has just been told to hold', async () => {
+    const { booth, show, run, until, now } = await table('mashing')
+    run(500)
+    show.press(SPACE, now())
+    until('play')
+    show.release(SPACE.id, now())
+    const told = listening(booth.stage)
+    const { channel } = show.scene
+    for (let i = 0; i < 40 && !told.includes("Hold it, don't mash it."); i++) {
+      show.press(SPACE, now())
+      run(100)
+      show.release(SPACE.id, now())
+      run(200)
+    }
+    expect(told).toContain("Hold it, don't mash it.")
+    // So they do. The plug goes back in after a second and a half, and then they are on the air without another press.
+    show.press(SPACE, now())
+    run(1600)
+    expect(channel.talking(2)).toBe(true)
+    expect(told).not.toContain('Let go, then hold again.')
+  })
+
+  it('does not go on about a teammate with somebody who has only just sat down', async () => {
+    for (let i = 0; i < 12; i++) {
+      const { booth, show, run, now } = await session(1, `stays ${i}`)
+      const told = listening(booth.stage)
+      run(4500)
+      // The one before them had the space bar.
+      show.press(P, now())
+      run(600)
+      expect(show.scene.name).toBe('join')
+      expect(told).toEqual(['Keep holding until the last word.'])
+    }
+  })
+})
+
 describe('The memory of a session', () => {
   it('plays again to the same height from the seed and the keys alone', async () => {
     const { entry } = await session(3, 'replay')
