@@ -20,6 +20,8 @@ export interface BubbleLook extends Span {
   tail?: Pt | undefined
   /** how far to the left of the mouth the tail comes down; without it the tail goes straight there */
   tailOut?: number
+  /** every other mouth that says the same thing at the same time */
+  chorus?: readonly Pt[]
   /** 0 to 1: how badly this side is crushed against another bubble */
   crushL?: number
   crushR?: number
@@ -97,17 +99,17 @@ export function drawBubble(ctx: CanvasRenderingContext2D, b: BubbleLook, seed: n
     if (l.teeth.length > 0) sides.push({ teeth: l.teeth, side: -1 })
   }
 
-  let tail: Line | undefined
-  if (b.tail) {
+  const tails = [...(b.tail ? [b.tail] : []), ...(b.chorus ?? [])].map(([mx, my]): Line => {
     // Down beside the head and in to the corner of the mouth: a tail that crosses the eyes hides the only acting there is.
-    const [mx, my] = b.tail
     const cx = Math.max(b.left + (b.crushL ? 54 : 92), Math.min(b.right - 78, mx - (b.tailOut ?? 0)))
     const y = b.bottom - (b.bottom - b.top) * 0.28
     const drop = my - y
-    tail = b.tailOut
-      ? curve([[cx - 25, y - 6, 1], [cx - 17, y + drop * 0.45], [cx + 4, y + drop * 0.85], [mx, my, 1], [cx + 33, y + drop * 0.66], [cx + 21, y + drop * 0.3], [cx + 26, y - 8, 1]] satisfies Node[], false, 8)
+    // From high up it comes straight down, and only turns below the eyes.
+    const [inner, outer] = [Math.max(drop * 0.66, drop - 88), Math.max(drop * 0.85, drop - 34)]
+    return b.tailOut
+      ? curve([[cx - 25, y - 6, 1], [cx - 17, y + drop * 0.45], [cx + 4, y + outer], [mx, my, 1], [cx + 33, y + inner], [cx + 21, y + drop * 0.3], [cx + 26, y - 8, 1]] satisfies Node[], false, 8)
       : curve([[cx - 30, y - 6, 1], [(cx - 24 + mx * 2) / 3 - 4, (y + my * 2) / 3], [mx, my, 1], [(cx + 34 + mx * 2) / 3 + 8, (y + my * 2) / 3 - 6], [cx + 34, y - 8, 1]] satisfies Node[], false, 8)
-  }
+  })
 
   // plates that missed: yellow, blue and red peep out around the black
   for (const [dx, dy, c] of [[4, 3, '#ffce00'], [-4, 2.5, '#1f5bff'], [2, -4, RED]] as const) {
@@ -120,19 +122,17 @@ export function drawBubble(ctx: CanvasRenderingContext2D, b: BubbleLook, seed: n
     ctx.stroke()
     ctx.restore()
   }
-  if (tail) {
-    brush(ctx, tail, weight * 1.9, seed + 2, take, false, INK)
-  }
+  for (const tail of tails) brush(ctx, tail, weight * 1.9, seed + 2, take, false, INK)
   fill(ctx, line, PAPER)
   brush(ctx, line, weight, seed, take)
-  if (tail) {
+  for (const tail of tails) {
     fill(ctx, tail, PAPER)
     ctx.save()
     ctx.beginPath()
     ctx.rect(b.left - 40, b.top, b.right - b.left + 80, b.bottom - b.top - weight * 0.2)
     trace(ctx, line)
     ctx.clip()
-    fill(ctx, tail.map(([x, y], i) => (i === 0 || i === (tail as Line).length - 1 ? [x, y - 14] : [x, y])), PAPER)
+    fill(ctx, tail.map(([x, y], i) => (i === 0 || i === tail.length - 1 ? [x, y - 14] : [x, y])), PAPER)
     ctx.restore()
   }
 

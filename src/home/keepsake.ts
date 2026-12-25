@@ -65,7 +65,7 @@ export function drawKeepsake(ctx: CanvasRenderingContext2D, keepsake: Keepsake, 
   const take = boil(now)
   const { minute, code } = keepsake
   const x = 862 + (1 - ease((t - SECOND_PAGE) / 380)) * 1100
-  const sheet = (sheets[take] as Print).of(`${minute.ms} ${minute.voices.length} ${lostIn(minute)} ${code?.length}`, (pen) => print(pen, keepsake, take))
+  const sheet = (sheets[take] as Print).of(`${minute.ms} ${minute.end} ${minute.voices.length} ${lostIn(minute)} ${code?.length}`, (pen) => print(pen, keepsake, take))
   ctx.drawImage(sheet, x, 4)
   if (code) drawCode(ctx, code, x + CODE_X, 114, CODE)
 }

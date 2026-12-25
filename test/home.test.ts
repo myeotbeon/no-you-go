@@ -129,7 +129,7 @@ describe('In somebody else\'s pocket', () => {
         straight.tick(20)
         if (straight.t % 5000 === 0) notes.set(straight.t, straight.note)
       }
-      expect(heard.at(-1)).toBe(`${straight.minute.ms} end`)
+      expect(heard.at(-1)).toBe(`${straight.minute.end} end`)
       // Backwards, so that nothing can be left over from the time before.
       for (const [t, note] of [...notes].reverse()) {
         if (t > straight.minute.ms || !note.endsWith('clouds')) continue

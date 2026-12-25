@@ -13,19 +13,23 @@ export interface Button {
   x: number
 }
 
-export type Cue = 'sit' | 'ready' | 'count' | 'paper' | 'stamp' | 'first' | 'nine' | 'pop'
+export type Cue = 'sit' | 'ready' | 'count' | 'paper' | 'stamp' | 'first' | 'nine' | 'pop' | 'tada'
 
 /** Whoever listens. The booth has loudspeakers; the tests have nobody. */
 export interface Ears {
   hear(moment: Moment, channel: Channel, who: (seat: Seat) => Name | undefined): void
   cue(cue: Cue, at: number, height?: number): void
+  /** somebody comes in on the last chord, */
+  sing(seat: Seat, at: number): void
+  /** ...and stops */
+  rest(seat: Seat, at: number): void
   /** stop every voice at once */
   silence(at: number): void
   /** 1 while somebody plays; quiet while nobody does, for the sake of the booth next door */
   volume(level: number, at: number): void
 }
 
-export const DEAF: Ears = { hear() {}, cue() {}, silence() {}, volume() {} }
+export const DEAF: Ears = { hear() {}, cue() {}, sing() {}, rest() {}, silence() {}, volume() {} }
 
 export interface Booth {
   readonly stage: Stage

@@ -11,6 +11,7 @@ import type { Chair } from '../stage/stage.ts'
 import { type Book, printed, type Table, tableOf } from './book.ts'
 import type { Booth, Button, Cue, Live, Scene } from './booth.ts'
 import { Coach } from './coach.ts'
+import { Finale } from './finale.ts'
 
 declare const __BUILD__: string
 /** A take can only be played again by the rules it was played with. */
@@ -379,7 +380,7 @@ const FREE_AFTER = 5000
 /** Holding a key for this long after the last word: they are waiting for more to come out. */
 const STUCK_AFTER = 700
 
-/** Nine clouds, about a minute. */
+/** Nine clouds, about a minute, and then once more everybody at the same time. */
 export class Play extends OnAir {
   readonly name = 'play'
   readonly channel: Channel
@@ -396,7 +397,9 @@ export class Play extends OnAir {
   readonly #stuck = new Map<Seat, number>()
   #last: number
   readonly #coach: Coach
-  #endedAt = Infinity
+  #finale: Finale | null = null
+  /** how many of them have played. Whoever only joins in on the last chord has not */
+  #squad: number | null = null
 
   /**
    * @param held keys that are still down from before; nobody has to press again
@@ -432,6 +435,7 @@ export class Play extends OnAir {
 
   /** Everybody who is playing, or has played. */
   get #people(): number {
+    if (this.#squad !== null) return this.#squad
     const played = new Set(this.#take.presses.flatMap(([, seat, what]) => (what === 1 ? [seat] : [])))
     return Math.max(1, [...this.#idle.keys()].filter((seat) => played.has(seat) || !this.channel.standingIn(seat)).length)
   }
@@ -492,11 +496,19 @@ export class Play extends OnAir {
   }
 
   tick(now: number): void {
-    const { stage } = this.booth
+    const { stage, ears } = this.booth
+    if (this.#finale) {
+      this.channel.advance(now)
+      this.#finale.tick(this.channel)
+      if (this.#finale.over) this.leave(now, () => new Result(this.booth, this.#take, this.#people, this.#reporter.close(this.channel.height), now))
+      return
+    }
     for (const m of this.air(now)) {
       this.#reporter.note(m)
       this.#coach.see(m, this.channel)
-      if (m.kind === 'end') this.#endedAt = now
+      if (m.kind !== 'end') continue
+      this.#squad = this.#people
+      this.#finale = new Finale(stage, ears, m.at)
     }
     const spent = now - this.#last
     this.#last = now
@@ -516,8 +528,7 @@ export class Play extends OnAir {
       if (idle >= GONE_AFTER && !this.channel.standingIn(seat)) this.#leave(seat, now)
     }
     // Nobody left at the table: do not make the next visitor wait for the end.
-    if ([...this.#idle.values()].every((idle) => idle > GONE_AFTER + 5000)) return this.leave(now, () => new Title(this.booth, now))
-    if (now > this.#endedAt + 700) this.leave(now, () => new Result(this.booth, this.#take, this.#people, this.#reporter.close(this.channel.height), now))
+    if ([...this.#idle.values()].every((idle) => idle > GONE_AFTER + 5000)) this.leave(now, () => new Title(this.booth, now))
   }
 }
 

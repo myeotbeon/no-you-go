@@ -16,6 +16,12 @@ const FULL = 0.42
 
 const isRed = (line: string): boolean => /-r\d/.test(line)
 
+/** What they shout when it is over. It goes up a tone, because last choruses do. */
+const LAST = 8
+const GEAR = 2 ** (2 / 12)
+/** longer than anybody is allowed to hold it, ms */
+const SHOUT = 3300
+
 interface Playing {
   source: AudioBufferSourceNode
   gain: GainNode
@@ -225,9 +231,31 @@ export class Speaker implements Ears {
       case 'pop':
         this.#noise('pop', at, 0.4)
         return
+      case 'tada':
+        for (const hz of chordOf(LAST).slice(0, 7)) this.#ring(hz * GEAR, at, 0.3)
+        this.#noise('stamp', at, 0.7)
+        return
       default:
         return cue satisfies never
     }
+  }
+
+  sing(seat: Seat, at: number): void {
+    const who = this.#cast[seat]
+    const part = this.#parts(LAST).find((p) => p.seat === seat)
+    if (!who || !part) return
+    const strip = this.#strip_(seat)
+    this.#stop(strip, 'voice', at)
+    this.#noise('press', at, 0.26, seat)
+    strip.voice = this.#play(this.#shout(who, part.hz), at, 0.9, strip.room)
+    const notes = chordOf(LAST)
+    this.#ring((notes[this.#rung++ % notes.length] as number) * GEAR, at, 0.42)
+  }
+
+  rest(seat: Seat, at: number): void {
+    const strip = this.#strip_(seat)
+    this.#end(strip.voice, at, 0.02)
+    strip.voice = null
   }
 
   silence(at: number): void {
@@ -319,12 +347,17 @@ export class Speaker implements Ears {
     return this.#sound(`${who} sings ${word} ${hz.toFixed(1)} ${ms}`, RATE, () => sing(word, THROATS[who], hz, ms))
   }
 
+  #shout(who: Name, hz: number): AudioBuffer {
+    return this.#sound(`${who} shouts ${hz.toFixed(1)}`, RATE, () => sing("Let's go!", THROATS[who], hz * GEAR, SHOUT, 'tail'))
+  }
+
   /** Learns the chord at the end of this wave while the wave is still going on. */
   #rehearse(): void {
     const wave = this.#wave
     for (const { seat, hz } of this.#parts(wave)) {
       const who = this.#cast[seat] as Name
       for (const word of wave === 8 ? ['Ah', 'Cloud nine!'] : [['Ooh', 'Oh', 'Ah'][Math.floor(wave / 3)] as string]) this.#errands.unshift(() => this.#note(who, word, hz, 780))
+      if (wave === LAST) this.#errands.push(() => this.#shout(who, hz))
     }
   }
 

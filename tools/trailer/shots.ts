@@ -4,7 +4,7 @@ import { CAST, NAMES } from '../../src/sim/cast.ts'
 import { Channel, type Script, type Seat } from '../../src/sim/channel.ts'
 import { lineId, LINES, textOf } from '../../src/sim/script.ts'
 import type { Book } from '../../src/show/book.ts'
-import type { Button, Ears } from '../../src/show/booth.ts'
+import { type Button, DEAF, type Ears } from '../../src/show/booth.ts'
 import { Show } from '../../src/show/show.ts'
 import { drawBubble, drawWords, FACE } from '../../src/stage/bubble.ts'
 import { ART, AT_REST, drawMate, type Pose } from '../../src/stage/cast-art.ts'
@@ -84,6 +84,8 @@ export class Game implements Shot {
       ears: {
         hear: (m, channel, who) => ears?.hear(m, channel, who),
         cue: (cue, t, height) => ears?.cue(cue, t, height),
+        sing: (seat, t) => ears?.sing(seat, t),
+        rest: (seat, t) => ears?.rest(seat, t),
         silence: (t) => ears?.silence(t),
         volume: () => {},
       },
@@ -345,7 +347,7 @@ export class Behind implements Shot {
     const r = rng(seed)
     this.#book = desk.book
     this.#wall = new Wall(desk.lengths, empty, r)
-    this.#show = new Show({ stage: this.#stage, book: desk.book, lengths: desk.lengths, seed: () => String(r.next()), ears: { hear() {}, cue() {}, silence() {}, volume() {} } }, 0)
+    this.#show = new Show({ stage: this.#stage, book: desk.book, lengths: desk.lengths, seed: () => String(r.next()), ears: DEAF }, 0)
     this.#scene = this.#show.scene
     this.#wall.live(true)
     this.#wall.state(look(desk.book, this.#scene, 0, this.#stage.chairs))

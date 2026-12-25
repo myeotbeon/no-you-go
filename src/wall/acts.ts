@@ -2,6 +2,7 @@ import { drawKeepsake, type Keepsake, SECOND_PAGE } from '../home/keepsake.ts'
 import type { Book } from '../show/book.ts'
 import { DEAF, type Ears } from '../show/booth.ts'
 import { Coach } from '../show/coach.ts'
+import { Finale } from '../show/finale.ts'
 import { Show } from '../show/show.ts'
 import type { Channel, Moment } from '../sim/channel.ts'
 import { hello, newScript } from '../sim/script.ts'
@@ -34,6 +35,8 @@ class Screening {
   readonly #replay: Replay
   #next = 0
   #t = 0
+  /** when the ninth cloud was over, if it is */
+  ended: number | null = null
 
   constructor(take: Take, lengths: Lengths, from: number, chairs: readonly (Chair | null)[] = take.seats, check = false) {
     this.#take = take
@@ -60,7 +63,10 @@ class Screening {
       if (chair?.person && what !== 0 && (chair.away ?? false) !== (what < 0)) this.stage.sit(seat, { ...chair, away: what < 0 })
     }
     const moments = this.#replay.advance(t)
-    for (const moment of moments) this.stage.handle(moment, this.channel)
+    for (const moment of moments) {
+      this.stage.handle(moment, this.channel)
+      if (moment.kind === 'end') this.ended = moment.at
+    }
     this.stage.step((t - this.#t) / 1000, t, this.channel)
     this.#t = t
     return moments
@@ -92,6 +98,7 @@ export class LiveAct implements Act {
   readonly #screen: Screening
   readonly #coach: Coach
   readonly #ears: Ears
+  #finale: Finale | null = null
   #known: number
   #finished = false
   #cut = ''
@@ -122,11 +129,11 @@ export class LiveAct implements Act {
   }
 
   get note(): string {
-    return this.#check ? '' : this.#cut || `${this.#screen.channel.height.toFixed(1)} of nine clouds`
+    return this.#check ? '' : this.#finale ? 'All of them, on purpose' : this.#cut || `${this.#screen.channel.height.toFixed(1)} of nine clouds`
   }
 
   get over(): boolean {
-    return this.#finished && this.#screen.channel.done
+    return this.#finished && this.#finale?.over === true
   }
 
   /** The five of them, still sitting there. */
@@ -158,6 +165,8 @@ export class LiveAct implements Act {
       if (m.kind === 'cross') this.#cut = `${this.#nameOf(m.seats.at(-1) as number)} cut in on ${this.#nameOf(m.seats[0] as number)}`
       if (m.kind === 'clear' || m.kind === 'waveEnd' || m.kind === 'stop') this.#cut = channel.talkers.length > 1 ? this.#cut : ''
     }
+    if (this.#screen.ended !== null) this.#finale ??= new Finale(stage, this.#ears, this.#screen.ended)
+    this.#finale?.tick(channel)
     // The teammates let go on purpose, all at the same time: that was the mic check.
     if (this.#check && !this.#warned && this.#take.presses.some(([at, seat, what]) => what === 0 && at <= this.#screen.t && !stage.chairs[seat]?.person)) {
       this.#warned = true

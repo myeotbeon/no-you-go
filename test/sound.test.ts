@@ -42,6 +42,18 @@ describe('Eight voices and not one recording', () => {
     expect(speak('No.', THROATS.tank)).toEqual(speak('No.', THROATS.tank))
   })
 
+  it('can hold on to the last vowel for as long as anybody holds a key', () => {
+    expect(wordsOf("Let's go!").filter((word) => !WORDS.has(word))).toEqual([])
+    for (const who of NAMES) {
+      const shout = sing("Let's go!", THROATS[who], 220, 3300, 'tail')
+      expect(Math.abs((1000 * shout.length) / RATE - 3300), who).toBeLessThan(4)
+      expect(loudest(shout), who).toBeLessThanOrEqual(1)
+      // It has begun with the word, not with a very long "Leeeet's".
+      const loud = (from: number, to: number): number => loudest(shout.slice((from * RATE) / 1000, (to * RATE) / 1000))
+      expect(loud(1000, 3000), who).toBeGreaterThan(0.1)
+    }
+  })
+
   it('sings in tune', () => {
     const hz = 220
     const note = sing('Ah', THROATS.essay, hz, 900)

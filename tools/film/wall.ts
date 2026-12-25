@@ -13,7 +13,7 @@ import { Bot, KEYS } from '../bot.ts'
 import { day } from '../day.ts'
 import { cost } from './cost.ts'
 
-/** The wall after a made-up day: ?squads=20&people=3&t=20 is twenty seconds into a live session, &after=9 nine seconds after its end, &idle=5 without anybody. */
+/** The wall after a made-up day: ?squads=20&people=3&t=20 is twenty seconds into a live session, &chord=1.5 a second and a half into the last chord, &after=9 nine seconds after its end, &idle=5 without anybody. */
 const q = new URLSearchParams(location.search)
 const num = (key: string, or: number): number => Number(q.get(key) ?? or)
 document.fonts.add(await new FontFace('Caprasimo', `url(${face})`).load())
@@ -51,6 +51,7 @@ const until = (done: () => boolean, more: number): void => {
   for (const from = now; now < from + more * 1000;) step()
 }
 if (q.has('idle')) until(() => true, num('idle', 5))
+else if (q.has('chord')) until(() => stage.chorus !== null, num('chord', 1.5))
 else if (q.has('after')) until(() => scene.name === 'result', num('after', 5))
 else until(() => scene.name === 'play', num('t', 20))
 wall.draw(ctx)

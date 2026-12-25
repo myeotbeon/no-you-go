@@ -172,6 +172,8 @@ export class Stage {
   last = 0
   /** a mic check: this once they are supposed to talk at the same time */
   checking = false
+  /** the last chord: since when each of them has been in it. There is none before the ninth cloud is over */
+  chorus: (number | null)[] | null = null
   /** what the desk signs say when it is over, and the one everybody has turned to */
   readonly verdicts: (Verdict | null)[] = [null, null, null, null, null]
   stare: Seat | null = null
@@ -191,6 +193,8 @@ export class Stage {
   #speaker: Seat | null = null
   #said: { text: string; at: number; tone: 'good' | 'bad' } | null = null
   #cheerUntil = 0
+  /** the one bubble that all of them share, and since when it has been there */
+  readonly #shout = { left: new Spring(0, 200, 19), right: new Spring(0, 200, 19), bottom: new Spring(0, 200, 24), from: 0 }
   #frame = 0
 
   constructor() {
@@ -220,7 +224,36 @@ export class Stage {
     this.#cheerUntil = 0
     this.#wave = { index: 0, from: 0, endsAt: 0 }
     this.verdicts.fill(null)
-    this.stare = null
+    this.stare = this.chorus = null
+  }
+
+  /** Somebody comes in on the last chord, or drops out of it. */
+  sing(seat: Seat, since: number | null): void {
+    if (!this.chorus) return
+    if (since !== null) {
+      if (this.chorus.every((other) => other === null)) {
+        const x = this.#x[seat] as number
+        const { left, right, bottom } = this.#shout
+        left.value = x - 120
+        right.value = x + 120
+        bottom.value = this.#headY(seat) - 12
+        this.#shout.from = since
+      }
+      this.#body(seat).hop.v += 420
+      this.#table.v -= 230
+    }
+    this.chorus[seat] = since
+  }
+
+  /** ...and that was it. */
+  land(now: number): void {
+    this.#table.v += 420
+    this.#shake = 0.5
+    for (const seat of this.chairs.keys()) this.#feel(seat, 'smile', now + 1500)
+  }
+
+  get #singers(): Seat[] {
+    return this.chorus?.flatMap((since, seat) => (since === null ? [] : [seat])) ?? []
   }
 
   /** A strip of paper across the bottom, for the one thing somebody needs to know right now. */
@@ -391,7 +424,8 @@ export class Stage {
       b.seated.to(chair ? 1 : 0, dt)
       const talking = channel.talking(seat)
       const crossed = talking && talkers.length > 1
-      const flap = talking ? 0.42 + 0.5 * Math.abs(wobble(now / 74, seat * 7 + 1)) + (crossed ? 0.12 : 0) : 0
+      const singing = this.chorus?.[seat] != null
+      const flap = singing ? 0.88 + 0.1 * wobble(now / 130, seat * 7 + 1) : talking ? 0.42 + 0.5 * Math.abs(wobble(now / 74, seat * 7 + 1)) + (crossed ? 0.12 : 0) : 0
       b.open.to(flap, dt)
       b.swell.to(b.inhaling ? 1 : 0, dt)
       b.hop.to(0, dt)
@@ -424,12 +458,20 @@ export class Stage {
       b.lookX.to(gx, dt)
       b.lookY.to(gy, dt)
       if (now > b.blinkAt + 130) b.blinkAt = now + 1500 + 2600 * Math.abs(wobble(now / 333, seat * 11))
-      b.lid.to(now > b.blinkAt ? 1 : talking ? -0.9 : 0, dt)
+      // You sing with your eyes shut.
+      b.lid.to(singing || now > b.blinkAt ? 1 : talking ? -0.9 : 0, dt)
       b.lean.to(crossed ? (span.crushR ? 14 : -14) : 0, dt)
       b.brow.to(crossed ? 1.1 : 0, dt)
-      b.cheer.to(now < this.#cheerUntil ? 1 : 0, dt)
+      b.cheer.to(singing || now < this.#cheerUntil ? 1 : 0, dt)
       if (now > b.moodUntil) b.mood = now < this.#cheerUntil ? 'smile' : 'flat'
     })
+    const singers = this.#singers
+    if (singers.length > 0) {
+      const { left, right, bottom } = this.#shout
+      left.to(Math.max(30, Math.min(...singers.map((seat) => this.#x[seat] as number)) - 260), dt)
+      right.to(Math.min(EDGE, Math.max(...singers.map((seat) => this.#x[seat] as number)) + 260), dt)
+      bottom.to(Math.min(400, Math.max(262, Math.min(...singers.map((seat) => this.#headY(seat))) - 12)), dt)
+    }
     this.#height.to(this.height ?? channel.height, dt)
     this.#room.to(this.room, dt)
     this.#table.to(0, dt)
@@ -503,7 +545,9 @@ export class Stage {
     this.chairs.forEach((chair, seat) => {
       if (chair) this.#drawCard(ctx, chair, seat, now, take, channel)
     })
-    this.#drawVoices(ctx, now, take, channel, mouths.map(([x, y]) => [x, y + lift] as const))
+    const lifted = mouths.map(([x, y]): Pt => [x, y + lift])
+    this.#drawVoices(ctx, now, take, channel, lifted)
+    this.#drawShout(ctx, now, take, lifted)
     this.#drawFlyers(ctx, now, take)
     for (const ball of this.#balls) drawBall(ctx, ball.x, ball.y, ball.r * Math.min(1, 0.4 + (now - ball.bornAt) / 160), ball.turn, ball.seed, take)
     ctx.restore()
@@ -538,7 +582,7 @@ export class Stage {
       hop: to(Math.max(-4, b.hop.value), 1), brow: to(b.brow.value, 0.1), cheer: to(Math.max(0, b.cheer.value), 0.04), stretch: to(0.012 * wobble(now / 700, seat * 9), 0.003),
     }
     // Whoever is doing something is drawn on threes, everybody else on eights, and hardly ever two in the same frame.
-    const busy = channel.talking(seat) || b.inhaling || pose.open > 0 || pose.cheer > 0 || pose.lid > 0 || Math.abs(b.hop.v) > 20
+    const busy = channel.talking(seat) || this.chorus?.[seat] != null || b.inhaling || pose.open > 0 || pose.cheer > 0 || pose.lid > 0 || Math.abs(b.hop.v) > 20
     const patience = b.face === who && (this.#frame + seat * 5) % (busy ? 3 : 8) !== 0
     b.face = who
     ;(easel.figures[seat] as Cel).lay(ctx, `${who} ${take} ${Object.values(pose).join(' ')}`, frameOf(who), (pen) => {
@@ -592,6 +636,19 @@ export class Stage {
       const punch = this.#punch ? Math.max(0, 1 - (now - this.#punch.at) / 260) : 0
       drawImpact(ctx, x, Math.max(a.top.value, c.top.value) + 24, Math.min(a.bottom.value, c.bottom.value) - 24, punch, i + 3, take)
     }
+  }
+
+  /** Five voices, and for once there is room for all of them. */
+  #drawShout(ctx: CanvasRenderingContext2D, now: number, take: number, mouths: readonly Pt[]): void {
+    const singers = this.#singers
+    if (singers.length === 0) return
+    const [left, right, bottom] = [this.#shout.left.value, this.#shout.right.value, this.#shout.bottom.value]
+    const span = { left, right, top: 40, bottom }
+    const chorus = singers.map((seat): Pt => [Math.round((mouths[seat] as Pt)[0]), Math.round((mouths[seat] as Pt)[1])])
+    const shape = [left, right, bottom, ...chorus.flat()].map(Math.round).join(' ')
+    ;(easel.bubbles[0] as Cel).lay(ctx, `${shape} ${take}`, [left - 70, -20, right - left + 140, Math.max(...chorus.map(([, y]) => y)) + 60], (pen) => drawBubble(pen, { ...span, chorus, tailOut: 128, weight: 13 }, 5, take))
+    const text = `Let’s g${'o'.repeat(1 + Math.max(0, Math.min(8, Math.floor((now - this.#shout.from) / 270))))}!`
+    drawWords(ctx, { text, max: 230 }, (left + right) / 2, (span.top + bottom) / 2, (right - left) * 0.84, (bottom - span.top) * 0.86, 3, take)
   }
 
   /** Whose bubble it is, and the way out: where the eyes are, not on the desk sign. */
@@ -803,6 +860,7 @@ export class Stage {
 
   /** What somebody should do with their finger right now, and whether it cannot wait. */
   #prompt(seat: Seat, held: number, channel: Channel): [words: string, alarm: boolean] {
+    if (this.chorus) return held > 0 ? ['keep holding', false] : ['hold!', true]
     if (channel.talking(seat)) return channel.talkers.length === 1 ? ['keep holding', false] : this.checking ? ['louder!', false] : ['let go?', true]
     if (channel.hand(seat).length === 0) return [held > 0 ? 'ready' : 'nothing yet', false]
     return held > 600 ? ['now let go', true] : ['hold to talk', false]

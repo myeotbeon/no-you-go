@@ -207,9 +207,14 @@ export class Channel {
     return this.#now < (this.#mutedUntil[seat] ?? 0)
   }
 
+  /** Since when this person has had their key down, or null if they have not. */
+  heldSince(seat: Seat): number | null {
+    return this.#held[seat] ?? null
+  }
+
   /** How long this person has had their key down, ms; 0 if they have not. */
   holding(seat: Seat): number {
-    const since = this.#held[seat] ?? null
+    const since = this.heldSince(seat)
     return since === null ? 0 : Math.max(1, this.#now - since)
   }
 

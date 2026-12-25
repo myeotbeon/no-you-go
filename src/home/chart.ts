@@ -26,19 +26,20 @@ export function plan({ x, y, w, h }: Box, { ms, seats }: Minute): { row: number;
 
 /** One line for everybody who was on the channel. Black is where two of them met. */
 export function drawChart(ctx: CanvasRenderingContext2D, minute: Minute, box: Box, take: number): void {
-  const { seats, voices, noise, clouds, ms } = minute
+  const { seats, voices, chord, noise, clouds, end, ms } = minute
   const { row, top, left, at } = plan(box, minute)
   const bottom = box.y + box.h
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.font = `${Math.min(30, box.h * 0.075)}px ${FACE}`
   clouds.forEach((from, i) => {
-    const to = clouds[i + 1] ?? ms
+    const to = clouds[i + 1] ?? end
     ctx.fillStyle = '#17120f12'
     if (i % 2 === 0) ctx.fillRect(at(from), top, at(to) - at(from), bottom - top)
     ctx.fillStyle = FAINT
     ctx.fillText(String(i + 1), (at(from) + at(to)) / 2, (box.y + top) / 2)
   })
+  if (chord.length > 0) drawNote(ctx, (at(Math.min(...chord.map(({ from }) => from))) + at(ms)) / 2, (box.y + top) / 2, (top - box.y) * 0.9)
   // Where they met, from the first to the last of them.
   for (const { from, to } of noise) {
     const rows = voices.filter((v) => v.from < to && v.to > from).map(({ seat }) => seat)
@@ -62,7 +63,7 @@ export function drawChart(ctx: CanvasRenderingContext2D, minute: Minute, box: Bo
     ctx.restore()
   })
   const line = Math.min(4.5, Math.max(2, row * 0.055))
-  for (const { seat, from, to } of voices) {
+  for (const { seat, from, to } of [...voices, ...chord]) {
     const y = top + row * (seat + 0.5)
     const half = row * 0.31
     ctx.beginPath()
@@ -72,12 +73,30 @@ export function drawChart(ctx: CanvasRenderingContext2D, minute: Minute, box: Bo
     ctx.lineWidth = line
     ctx.strokeStyle = INK
     ctx.stroke()
-    for (const both of noise) {
+    if (from < end) for (const both of noise) {
       const [a, b] = [at(Math.max(from, both.from)), at(Math.min(to, both.to))]
       if (b > a) fill(ctx, scratch(a, Math.max(b, a + line), y, half, take), INK)
     }
   }
   ctx.textAlign = 'left'
+}
+
+/** Two quavers: that column was not talking. */
+function drawNote(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+  const [w, h] = [size * 0.44, size * 0.4]
+  ctx.fillStyle = ctx.strokeStyle = FAINT
+  ctx.lineWidth = size * 0.1
+  ctx.lineCap = 'round'
+  for (const side of [-1, 1]) {
+    ctx.beginPath()
+    ctx.ellipse(x + side * w - size * 0.12, y + h, size * 0.19, size * 0.14, -0.35, 0, 7)
+    ctx.fill()
+    trace(ctx, [[x + side * w, y + h], [x + side * w, y - h - side * size * 0.06]], false)
+    ctx.stroke()
+  }
+  ctx.lineWidth = size * 0.2
+  trace(ctx, [[x - w, y - h + size * 0.06], [x + w, y - h - size * 0.06]], false)
+  ctx.stroke()
 }
 
 /** Two voices at once. */

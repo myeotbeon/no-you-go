@@ -436,7 +436,7 @@ describe('The second screen', () => {
       })
     }
     const height = (t.booth.book.today[0] as Entry).height
-    expect(heights.map((seen) => seen.at(-1))).toEqual([`${height.toFixed(1)} of nine clouds`, `${height.toFixed(1)} of nine clouds`])
+    expect(heights.map((seen) => seen.findLast((note) => note.endsWith('clouds')))).toEqual([`${height.toFixed(1)} of nine clouds`, `${height.toFixed(1)} of nine clouds`])
     expect((heights[1] as string[]).length).toBeLessThan((heights[0] as string[]).length)
     scope.close()
     wallScope.close()

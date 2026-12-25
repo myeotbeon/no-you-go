@@ -47,6 +47,8 @@ export interface Mood {
   note?: number
   /** how much longer the vowels are held than in speech */
   hold?: number
+  /** the same for the last one only: "Let's goooo!" */
+  tail?: number
 }
 
 interface Segment {
@@ -101,7 +103,7 @@ function timing(text: string, throat: Throat, mood: Mood): { list: Segment[]; ms
         if (after && deaf(after)) k *= 0.87
         else if (after && !after.vowel && !after.nose) k *= 1.08
         if (vowels > 1 && i !== lastVowel) k *= 0.88
-        if (ends && i === lastVowel) k *= tokens[t + 1] === ',' ? 1.2 : 1.34
+        if (ends && i === lastVowel) k *= (tokens[t + 1] === ',' ? 1.2 : 1.34) * (mood.tail ?? 1)
         k *= mood.hold ?? 1
       } else {
         if ((before && !before.vowel) || (after && !after.vowel)) k = 0.78
@@ -216,7 +218,7 @@ function write(text: string, throat: Throat, mood: Mood): Score {
     if (room < 1) [i, o] = [i * room, o * room]
     for (const j of [0, 1, 2] as const) {
       const row = f[j] as Track
-      const hold = s.from + i + (length - i - o) * (shape.to && s.sound.ms > 150 ? 0.25 : 0)
+      const hold = s.from + i + (length - i - o) * (shape.to && s.sound.ms > 150 ? (s.last && mood.tail ? 0.8 : 0.25) : 0)
       row.line(s.from, s.from + i, enter[j], start[j])
       row.flat(s.from + i, hold, start[j])
       row.line(hold, s.to - o, start[j], end[j])
@@ -367,12 +369,15 @@ export function speak(text: string, throat: Throat, mood: Mood = {}): Samples {
   return level(out, throat.breath > 0.9 ? 0.15 : 0.17)
 }
 
-/** The same throat, one note, for exactly as long as the chord lasts. */
-export function sing(text: string, throat: Throat, note: number, ms: number): Samples {
+/**
+ * The same throat, one note, for exactly as long as the chord lasts.
+ * @param what gets longer: every vowel, or only the last one
+ */
+export function sing(text: string, throat: Throat, note: number, ms: number, what: 'hold' | 'tail' = 'hold'): Samples {
   const short = timing(text, throat, {}).ms
-  const long = timing(text, throat, { hold: 2 }).ms
+  const long = timing(text, throat, { [what]: 2 }).ms
   // Even the nervous ones hold a note, as long as they are not alone.
-  return speak(text, { ...throat, tremble: 0, rasp: throat.rasp / 2 }, { note, hold: Math.max(0.6, 1 + (ms - short) / (long - short)) })
+  return speak(text, { ...throat, tremble: 0, rasp: throat.rasp / 2 }, { note, [what]: Math.max(0.6, 1 + (ms - short) / (long - short)) })
 }
 
 /** Breathes in, louder and louder, and stops just before the first word. */

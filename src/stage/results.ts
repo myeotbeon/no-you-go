@@ -37,6 +37,7 @@ const VERDICT = 250
 export function pose(stage: Stage, r: Pick<Results, 'height' | 'first' | 'better' | 'verdicts'>, t: number, now: number): void {
   stage.height = r.height
   stage.cards = stage.altimeter = stage.checking = false
+  stage.chorus = null
   stage.room = 236
   stage.cheer(now - t + (r.height > 8.999 ? 60_000 : r.first ? 5000 : r.better ? 2500 : 0))
   const guilty = r.verdicts.findIndex((v) => v.worst)

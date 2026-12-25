@@ -10,8 +10,18 @@ const { browser, stage, wall, staff, problems } = await openBooth(() => {
   let last = 0
   const loop = (t) => { if (last) window.gaps.push(t - last); last = t; requestAnimationFrame(loop) }
   requestAnimationFrame(loop)
+  // The stage tells the second screen everything, so anybody who listens in knows what is going on.
+  new BroadcastChannel('no-you-go').onmessage = ({ data }) => {
+    if (data.kind === 'state') window.sight = data.state
+  }
 })
 const began = Date.now()
+const frames = async () => {
+  for (const [name, page] of [['stage', stage], ['wall', wall]]) {
+    const gaps = (await page.evaluate(() => window.gaps)).sort((a, b) => a - b)
+    console.log(name, 'frames', gaps.length, 'median', gaps[gaps.length >> 1]?.toFixed(1), '95%', gaps[Math.floor(gaps.length * 0.95)]?.toFixed(1), '99%', gaps[Math.floor(gaps.length * 0.99)]?.toFixed(1))
+  }
+}
 const at = () => ((Date.now() - began) / 1000).toFixed(1)
 const shot = async (page, name) => { await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 80 }); console.log(at(), name) }
 const front = what === 'short' ? wall : stage
@@ -33,7 +43,7 @@ if (what === 'staff') {
   console.log('panel closed', !(await stage.evaluate(() => document.querySelector('dialog').open)))
 } else {
   await hold('Space', 1300)
-  const until = Date.now() + (what === 'short' ? 22000 : 76000)
+  const until = Date.now() + (what === 'short' ? 22000 : 56000)
   let n = 0
   while (Date.now() < until) {
     await hold(keys[n++ % 3], 1050)
@@ -41,17 +51,25 @@ if (what === 'staff') {
   }
   await Promise.all([shot(stage, `${what}-stage`), shot(wall, `${what}-wall`)])
   if (what === 'full') {
-    await wait(6000)
+    // From here on they only press together. That is no way to win, but sooner or later the ninth cloud is over and it is the right thing to do.
+    const playing = () => stage.evaluate(() => window.sight?.scene !== 'result')
+    while (await playing()) {
+      for (const key of keys) await front.keyboard.down(key)
+      await wait(900)
+      // The last one that is taken while they are still playing is the chord.
+      if (await playing()) await Promise.all([shot(stage, 'full-chord'), shot(wall, 'full-wall-chord')])
+      for (const key of keys) await front.keyboard.up(key)
+      await wait(300)
+    }
+    await wait(11_000)
     await Promise.all([shot(stage, 'full-result'), shot(wall, 'full-wall-after')])
+    await frames()
     await wall.reload(); await wait(700)
     await shot(wall, 'full-wall-reloaded')
     await stage.reload(); await wait(700)
     console.log('squads after a reload', await squads(stage))
   }
 }
-for (const [name, page] of [['stage', stage], ['wall', wall]]) {
-  const gaps = (await page.evaluate(() => window.gaps)).sort((a, b) => a - b)
-  console.log(name, 'frames', gaps.length, 'median', gaps[gaps.length >> 1]?.toFixed(1), '95%', gaps[Math.floor(gaps.length * 0.95)]?.toFixed(1), '99%', gaps[Math.floor(gaps.length * 0.99)]?.toFixed(1))
-}
+if (what !== 'full') await frames()
 console.log(problems.size ? `PROBLEMS\n${[...problems].join('\n')}` : 'no problems')
 await browser.close()

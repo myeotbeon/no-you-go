@@ -32,6 +32,14 @@ const show: Show = new Show({
       log.push({ at: Math.round(at), kind: `cue ${cue}`, scene: '' })
       speaker.cue(cue, at, height)
     },
+    sing: (seat, at) => {
+      log.push({ at: Math.round(at), kind: 'sing', seat, scene: show.scene.name })
+      speaker.sing(seat, at)
+    },
+    rest: (seat, at) => {
+      log.push({ at: Math.round(at), kind: 'rest', seat, scene: show.scene.name })
+      speaker.rest(seat, at)
+    },
     silence: (at) => speaker.silence(at),
     volume: (level, at) => speaker.volume(level, at),
   },

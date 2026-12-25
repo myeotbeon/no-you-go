@@ -26,6 +26,7 @@ export class Bot {
   #call = -1
   #seenAt = 0
   #rush = false
+  #sung = false
 
   constructor(button: Button, manner: Partial<Manner> = {}, seed = '') {
     this.button = button
@@ -46,6 +47,13 @@ export class Bot {
     const seat = stage.chairs.findIndex((chair) => chair?.key === this.button.label)
     const { channel } = scene
     if (channel.talkers.length > 0) this.#quietSince = now
+    if (stage.chorus && scene.name === 'play') {
+      if (!this.#sung) this.#goAt = now + lag + this.#r.between(60, 160)
+      else if (now >= this.#goAt) this.#down(show, now)
+      this.#sung = true
+      return
+    }
+    this.#sung = false
     if (this.#held && (now >= this.#letGoAt || (seat >= 0 && scene.name !== 'check' && !channel.talking(seat)))) this.#up(show, now)
     if (this.#held) {
       if (scene.name === 'play' && channel.talkers.length > 1 && this.#letGoAt === Infinity) this.#letGoAt = now + lag + this.#r.between(...stubborn)
