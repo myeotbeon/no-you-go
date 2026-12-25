@@ -27,7 +27,7 @@ export const LINES: Record<Name, { plain: readonly string[]; red: readonly strin
     red: ['Behind us!', "They're here!", 'They were here!', 'Get out!', "It's a trap!", 'On the left!', 'Look up!', 'Run!'],
   },
   tank: {
-    plain: ["I'm going in.", 'Follow me.', 'Not moving.', 'My lane.', 'Through the wall.', 'That tickled.', 'Still here.', 'I can take it.', 'Push.', 'No.', 'Stay behind me.', 'Again.', 'Hold this.', 'Merge it.', 'Bigger shield.'],
+    plain: ["I'm going in.", 'Follow me.', 'Not moving.', 'My lane.', 'Through the wall.', 'That tickled.', 'Still here.', 'I can take it.', 'Push.', 'No.', 'Stay behind me.', 'Again.', 'Hold this.', 'Was me.', 'Bigger shield.'],
     red: ['Behind us!', 'Get down!', "They're here!", 'Fall back!', "It's a trap!", 'On the right!', 'Incoming!', 'Look up!'],
   },
   hush: {

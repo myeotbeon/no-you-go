@@ -14,35 +14,56 @@ whisper-1                72% of the words, 108 of 192 lines word for word | dash
 
 This version
 
-gpt-4o-mini-transcribe   90% of the words, 161 of 192 lines word for word | dash 78  also 84  um 89  sorry 100  lag 94  tank 92  hush 84  essay 95
-gpt-4o-transcribe        87% of the words, 156 of 192 lines word for word | dash 83  also 82  um 73  sorry 96  lag 97  tank 77  hush 87  essay 95
-whisper-1                91% of the words, 164 of 192 lines word for word | dash 87  also 95  um 86  sorry 94  lag 97  tank 89  hush 84  essay 96
+gpt-4o-mini-transcribe   89% of the words, 158 of 192 lines word for word | dash 78  also 85  um 85  sorry 100  lag 92  tank 89  hush 82  essay 97
+gpt-4o-transcribe        84% of the words, 151 of 192 lines word for word | dash 83  also 84  um 65  sorry 96  lag 91  tank 77  hush 84  essay 91
+whisper-1                92% of the words, 165 of 192 lines word for word | dash 87  also 95  um 89  sorry 94  lag 97  tank 89  hush 84  essay 96
+
+They are not of one mind with themselves either. Asked earlier the same day, when one line of the 192 was a different one,
+they gave 90%, 87% and 91% in the same order.
 
 The lines that most of the three still get wrong
 
-  essay: Back in season two... -> Have a good season too. / Second season too.
-  hush: Now. -> No. / Nao. / NO!
-  hush: They're here. -> verir / Thereer.
-  hush: Shh. ->  / 権利 / You
-  hush: He's low. -> ilo / Píló / Be slow.
-  hush: ...hi. -> Hej. / Bye.
-  tank: Bigger shield. -> Bagershield. / BIGGER SHIELDS
-  tank: I can take it. -> I can't take it. / I can't take it.
-  tank: Push. -> Of / فوف / OOF
-  tank: That tickled. -> That's tickled. / Matkikood. / That's Tidcode.
-  lag: Nice shot! Oh. -> Nice shot. / Nice shot, O. / Nice shot, O.
-  um: Um, fire! -> Bonfire. / Come fire. / Um, sire!
+  essay: Back in season two... -> Have a good season two. / Second season.
+  hush: Now. -> Nao. / No, / NO!
+  hush: It's a trap. -> It's a crab. / It's a grab.
+  hush: They're here. -> Zerir / Zerir.
+  hush: Shh. ->  / へ。 / You
+  hush: He's low. -> Ilo / iglo / Be slow.
+  hush: ...hi. -> 嗨 / Bye. / Hai
+  tank: Was me. -> Was wie. / Weswi / was we
+  tank: Push. -> Uf. / Bof / OOF
+  tank: That tickled. -> That's the code. / Natikod. / That's Tidcode.
+  lag: Nice shot! Oh. -> Nice shot, O. / Nice shot o / Nice shot, O.
+  lag: Indexing... -> Pindeksin / Indexin / And Taxi!
+  um: Um, fire! -> Come, fire! / Bonfire. / Um, sire!
+  um: They're here! -> Their hair / Marry him!
   um: Um, behind us! -> Come behind us. / Come behind us. / I'M BEHIND US!
-  um: Um, team? -> Come, team. / team
-  um: It's nothing. -> 이게 없지. / つのぜ。
-  um: Is this on? -> Grisasan? / Is this song?
-  also: They're here! -> So here. / Mer her.
-  also: Also, snacks? -> Also, next! / Also, näch!
-  also: Ooh, ooh! -> うう。 / うう。 / OOF OOF
-  also: Quick add-on. -> Wygadan. / Twicadon
-  also: Yes, and... -> Yes, / Yes. / Yes, sir.
-  dash: Now now now! -> No, no, no! / No, no, no. / No, no, no!
-  dash: They're here! -> Nem hér. / We're here. / Marry him!
+  um: Hi, it's me. -> あいつみ。 / 嗨,也是你。
+  um: It's nothing. -> 이게 없지. / 夏野。
+  um: Is this on? -> Ves vesan? / Is this song?
+  also: Also, snacks? -> Also, leck! / Also, next!
+  also: Ooh, ooh! -> 嗚嗚 / uu / OOF OOF
+  also: Quick add-on. -> Twigaadon / Gwnaethon.
+  also: Yes, and... -> Yes, / Yesod. / Yes, sir.
+  dash: Now now now! -> No, no, no. / No, no, no! / No, no, no!
+  dash: They're here! -> Ne her. / We're here / love him
   dash: I won that. -> I want that. / I want that. / I love that.
-  dash: Done! -> son / Son
-  dash: Here! Go! -> Tirko. / Ergo
+  dash: Done! -> Son. / son
+  dash: Here! Go! -> Tirko / Kergo
+
+
+tools/ear/tape.ts, 25 December 2026
+
+A fourth recognizer, from another house. It had no part in the tuning either. It gets all the lines on one tape, in an
+order that gives nothing away.
+
+scribe_v2   98% of the words, 187 of 192 lines word for word
+  also: Ooh, ooh! -> Boo-hoo
+  hush: Now. -> No
+  hush: Shh. -> 
+  dash: Now now now! -> No, no, no
+  hush: He's low. -> Ease low
+
+Why there is a tape at all: this one had written down what was said in our film, and one of Tank's lines came back as a
+word that nobody wants to hear from a loudspeaker. So we read what it made of every other line, and Tank says something
+else now.

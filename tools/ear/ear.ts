@@ -68,6 +68,13 @@ export interface Heard extends Line {
   exact: boolean
 }
 
+export function judge(line: Line, model: string, heard: string): Heard {
+  const [said, got] = [wordsIn(line.text), wordsIn(heard)]
+  const [a, b] = [said.join('').replaceAll("'", ''), got.join('').replaceAll("'", '')]
+  const exact = a === b
+  return { ...line, model, heard, exact, words: exact ? said.length : inCommon(said, got), of: said.length, letters: b ? (2 * inCommon([...a], [...b])) / (a.length + b.length) : 0 }
+}
+
 /** Says every line and asks every model what it was. */
 export async function hear(lines: readonly Line[], models: readonly string[], atOnce = 24): Promise<Heard[]> {
   const jobs = lines.flatMap((line) => {
@@ -76,13 +83,7 @@ export async function hear(lines: readonly Line[], models: readonly string[], at
   })
   const out: Heard[] = []
   await Promise.all(Array.from({ length: atOnce }, async () => {
-    for (let job = jobs.pop(); job; job = jobs.pop()) {
-      const heard = await transcribe(job.model, job.sound)
-      const [said, got] = [wordsIn(job.line.text), wordsIn(heard)]
-      const [a, b] = [said.join('').replaceAll("'", ''), got.join('').replaceAll("'", '')]
-      const exact = a === b
-      out.push({ ...job.line, model: job.model, heard, exact, words: exact ? said.length : inCommon(said, got), of: said.length, letters: b ? (2 * inCommon([...a], [...b])) / (a.length + b.length) : 0 })
-    }
+    for (let job = jobs.pop(); job; job = jobs.pop()) out.push(judge(job.line, job.model, await transcribe(job.model, job.sound)))
   }))
   return out
 }

@@ -14,7 +14,7 @@ get G EH1 T|go G OW1|going G OW1 IH NG|good G UH1 D|great G R EY1 T|had HH AE1 D
 help HH EH1 L P|here HH IH1 R|here's HH IH1 R Z|hi HH AY1|hold HH OW1 L D|i AY1|i'll AY1 L|i'm AY1 M|idea AY D IY1 AX|if IH1 F
 in IH1 N|incoming IH1 N K AH M IH NG|indexing IH1 N D EH K S IH NG|is IH Z|it IH T|it's IH T S|know N OW1|lagging L AE1 G IH NG
 lane L EY1 N|late L EY1 T|left L EH1 F T|let L EH1 T|let's L EH1 T S|listen L IH1 S AX N|loading L OW1 D IH NG|long L AO1 NG|look L UH1 K
-looks L UH1 K S|low L OW1|machine M AX SH IY1 N|mad M AE1 D|made M EY1 D|may M EY1|maybe M EY1 B IY|me M IY1|merge M ER1 JH
+looks L UH1 K S|low L OW1|machine M AX SH IY1 N|mad M AE1 D|made M EY1 D|may M EY1|maybe M EY1 B IY|me M IY1
 mic M AY1 K|mic's M AY1 K S|might M AY1 T|miss M IH1 S|more M AO1 R|moving M UW1 V IH NG|my M AY|next N EH1 K S T|nice N AY1 S
 no N OW1|not N AA1 T|nothing N AH1 TH IH NG|now N AW1|of AX V|oh OW1|okay OW K EY1|on AA1 N|one W AH1 N|ooh UW1
 opinion AX P IH1 N Y AX N|out AW1 T|picture P IH1 K CH ER|please P L IY1 Z|plus P L AH1 S|present P R EH1 Z AX N T
