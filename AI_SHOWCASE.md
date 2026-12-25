@@ -9,7 +9,7 @@ Building it had the same problem, with only two on the channel. Claude Code writ
 | **Who** | One AI agent that writes, tests and looks: Claude Code. One IDE that knows better: WebStorm 2026.3. One person who decides what is installed, what is agreed to, and what goes out the door |
 | **How they talk** | Through the MCP server that is built into WebStorm. The agent hands over a patch, the IDE puts it into the file and says what it thinks of the result. The agent's end of the line is one file without a library: [`tools/ide.mjs`](tools/ide.mjs) |
 | **What the IDE holds** | Seven inspections of our own, three scopes, eleven run configurations. All of it is in [`.idea`](.idea), for whoever opens the folder next |
-| **How fast** | WebStorm was opened at 9:28 in the morning. By 12:18 there were 18 commits with 3,700 new lines, and WebStorm had looked at every file in them |
+| **How fast** | WebStorm was opened at 9:28 in the morning. By 12:18 there were 18 commits with 2,800 new lines of game and tests, and WebStorm had looked at every source file in them |
 | **Where to look** | The first commit is the game before any JetBrains tool was opened. [Everything after it](../../compare/5e8cf91...main) is this story. Every commit says why |
 
 ## 1. Put the promise where somebody will check it
@@ -40,7 +40,7 @@ Is the one about arithmetic a little paranoid? Every copy of Windows still carri
 WebStorm has an MCP server under *Settings, AI*. Once it was switched on, every change to the game went like this:
 
 1. The agent hands WebStorm a patch (`apply_patch`).
-2. It asks what WebStorm thinks of every file it has touched (`lint_files`). That is the inspections WebStorm comes with, our own, and the TypeScript compiler, in one answer.
+2. It asks what WebStorm thinks of every source file it has touched (`lint_files`). That is the inspections WebStorm comes with, our own, and the TypeScript compiler, in one answer.
 3. It runs the tests. If the change is one that people see or hear, it plays the finished file in a real browser and looks at the pictures.
 4. It writes down why, and commits.
 
@@ -60,7 +60,31 @@ WebStorm looked at 103 files and had 78 remarks.
 
 One of our own six found something as well: a timer in the staff panel that belonged to nobody.
 
-At the end we asked again, about all 126 files. There was one remark left, about a number that only Chrome knows. Now there is none.
+Early that afternoon we asked again, about all 126 files. One remark was left. This is what one turn looks like on the line, from the question to the answer ([`dc7dbb9`](../../commit/dc7dbb9)):
+
+```
+13:26  node tools/ide.mjs ask <126 files>
+
+       tools\soak.mjs:54 WEAK WARNING Unresolved variable memory
+       126 files, 1 remarks
+
+13:28  node tools/ide.mjs patch <file>
+
+       - const { gaps, keys, heap, nodes } = await page.evaluate(() => {
+       + const { usedSize } = await inspector.send('Runtime.getHeapUsage')
+       + const { gaps, keys, nodes } = await page.evaluate(() => {
+       ...
+       -   return { gaps, keys, heap: performance.memory.usedJSHeapSize / 2 ** 20, nodes: ... }
+       +   return { gaps, keys, nodes: ... }
+
+       2 out of 2 operations applied.
+
+13:29  node tools/ide.mjs ask tools/soak.mjs tools/booth.ts
+
+       2 files, 0 remarks
+```
+
+`performance.memory` is something that only Chrome has, and it only tells the truth when Chrome is started with a special switch. WebStorm did not know the name. So the soak test now asks Chrome's own inspector, and the switch is gone.
 
 ## 4. Two sentences that were wrong
 
@@ -103,7 +127,7 @@ Then the agent asked WebStorm what there is on the page for somebody who cannot 
 
 Near the end we sent in four agents who had never seen the game. One only looked at pictures. One was a visitor. One ran the booth for a whole day. One tried to make two screens disagree. They came back with 48 remarks. Two more agents had to prove the remarks wrong, and failed on 45. We are especially glad of two:
 
-**The sign at your seat was not telling the truth.** Everybody has a small sign that says what to do with their finger. It said *hold to talk*, even while somebody else was in the middle of a sentence. So we built visitors who hear nothing and look at nothing but their sign ([`tools/obey.ts`](tools/obey.ts)). Five of them got as far as 1.6 clouds, and talked over somebody 139 times a round. Now the sign says *listen* when that is the thing to do. The same five get to 6.6 clouds, and the 19 times that are left are two of them starting at the same moment.
+**The sign at your seat was not telling the truth.** Everybody has a small sign that says what to do with their finger. It said *hold to talk*, even while somebody else was in the middle of a sentence. So we built visitors who hear nothing and look at nothing but their sign ([`tools/obey.ts`](tools/obey.ts)). Five of them got as far as 1.6 clouds, and talked over somebody 139 times a round. Now the sign says *listen* when that is the thing to do. The same five get to 6.6 clouds, and the 19 times that are left are two of them starting within a fifth of a second of each other.
 
 **The last chord was counted in four places, and they could disagree.** The game, the second screen, the chart and the phone each looked at the keys once per frame. After a few quick taps the game said *0.44 s apart!*, and the second screen and the phone said *1.32 s apart!* That is the promise from section 1, broken, and our inspections had nothing to say about it: there was no clock in that file. The frames were the clock. Now the chord is worked out from the list of key presses like everything else ([`2db6989`](../../commit/2db6989)), and [a test](test/encore.test.ts) hammers on it at 15, 30 and 144 frames a second.
 
@@ -111,7 +135,34 @@ It is also our seventh inspection: **the rules never write down when somebody lo
 
 That is the habit we are going to keep. When somebody finds a mistake that no tool had noticed, ask whether it can be the next inspection.
 
-## 9. Who caught what
+## 9. Two strangers from other companies
+
+When everything was finished, we gave it to two AIs that had no part in it, and asked them to be hard on us. Gemini got the film, the pictures and the texts. GPT (gpt-6.3-astra) got the code as well, and ran it.
+
+By then there were 172 tests and seven inspections, and all of them were happy. GPT found eight mistakes that they had missed. Most of them were the same question in different clothes: *who is at the table, and who has gone?*
+
+- **A bag on the space bar could play.** Somebody who keeps a key down with nothing more to say looked like somebody who is there. The teammates finished the round, and the bag got 4.0 clouds and a line on the board.
+- **The next visitor was taken for the one before** if they pressed the same key. Then nobody told them how the game works. Most people press the space bar.
+- **On a touch screen, one person could be two.** The first finger always sat down in the middle, wherever it was. When it then touched the character it had been given, it was somebody else.
+
+Gemini read like a judge, and counted. Two of our texts did not agree on how many lines we had written, and no text said that the phone needs the internet that the booth can do without.
+
+We did not take their word for it. Every mistake was reproduced with a program of our own before anything was changed, and some of the advice was turned down. GPT did not want anybody to skip the mic check, not even for a second round. We kept that shortcut, for the first four seconds after the game offers it. Then the screen asks who is next.
+
+The repair went in like everything else, as patches through WebStorm: 18 files, no remark ([`9c7c6f2`](../../commit/9c7c6f2), [`085de71`](../../commit/085de71)). Twelve of the tests are new, and every one of them fails on the game from before.
+
+Then we did not trust the repair. Four new agents got the repaired game: one to break the code, one to play it with a keyboard and with fingers, one to check whether everything we write about it is true, and one to judge it. Four of the things they brought back had been fine before the repair. We had broken them ourselves:
+
+- **Somebody who held their key until the last chord** had pressed nothing for fifteen seconds. So the game thought that they had left, and threw their result away.
+- **Somebody who let go after the game had given them up** wrote something into the list of key presses that no number can say. The whole squad lost its QR code.
+- **A finger on any chair but the middle one** could ask for another round, and get the title.
+- **A beginner who goes on holding** was given up before the sign had told them often enough to let go.
+
+And the finger that we had just put on the right chair was still on the wrong one on a phone that is wider than the picture. We had only tried it on a screen of the right shape.
+
+So there was a second repair, 14 files, no remark ([`96d0633`](../../commit/96d0633)), with ten more tests and one more mishap. They fail on the game from before, too.
+
+## 10. Who caught what
 
 The agent that wrote the code also wrote every mistake in this list. It was sure about all of them.
 
@@ -131,23 +182,27 @@ The agent that wrote the code also wrote every mistake in this list. It was sure
 | A code in our own film that the game would have refused | Two reviewers who read it off a frame |
 | An address field that swallowed every letter, like the rest of the game | A robot with ten fingers |
 | A line that sounded like a swear word | A speech recognizer that had never heard these voices |
+| A bag on the space bar that got onto the board | An AI from another company, which ran the code |
+| A visitor who was taken for the one before them | The same one |
+| Two windows of the game that both talked to the second screen | The same one |
+| Four things that worked until we repaired those three | An agent that was only asked to break the repair |
 | A screen that flashed four times a second under five people who drum on their keys. For people with photosensitive epilepsy, three is the limit | A robot with a light meter ([`tools/flash.mjs`](tools/flash.mjs)), once it had learned to stay until the last chord |
 
-## 10. For the people who make these tools
+## 11. For the people who make these tools
 
 What we ran into, as exactly as we can say it:
 
 - **When a dialog is open in WebStorm, the MCP server does not answer.** The agent waits for a window it cannot see. *"A dialog is open"* would do.
 - **In IntelliJ IDEA an agent can set a breakpoint over MCP. In WebStorm it cannot.** Coverage is out of reach as well. For both, the agent had to use the window like anybody else, with a mouse pointer and a keyboard.
 - **When `lint_files` runs out of time, it says `more: true` and lists nothing,** not even the files it is through with. We asked about 126 at once, and were very pleased with the empty list. Twenty at a time works.
-- **`apply_patch` takes a plain diff of two files for a diff of the second one:** *"Hunk context not found."* With a `diff --git` line in front of each file, both go in.
+- **`apply_patch` says *"Hunk context not found"* about two kinds of patches that are fine.** One is a plain diff of two files, which it takes for a diff of the second one. It wants a `diff --git` line in front of each. The other is most of what `git diff` prints: behind the second `@@` stands the name of the function, and with that name the patch is refused. Without it, the same patch goes in.
 - **The browser in the IDE can press a key, but not hold it.** Nearly every page can live with that. This one is about holding a key.
 - **With Windows at 150%, and the page fitted into a small browser window, a click lands in the wrong place.** It looks as if the scale is applied twice. At 100% it is right.
 - **Scopes that arrive as files are read when the project opens,** not while it is open. Inspections and run configurations are.
 
 And what we would not want to do without: that an agent can ask an IDE for its opinion, and gets the same one that a person would see.
 
-## 11. What we did not use
+## 12. What we did not use
 
 Junie and JetBrains Air. Everything above was done with WebStorm and Claude Code.
 
@@ -160,3 +215,7 @@ Open this folder in WebStorm, and let it run `npm install`.
 3. Run *Tests* with coverage.
 4. Run *A robot plays the built file*. It builds the file, plays it in two windows of an invisible Chrome without a network, and leaves a picture of each in `dist/play`.
 5. Switch on the MCP server under *Settings, AI*, and be the agent: `node tools/ide.mjs ask src/sim/encore.ts`. If the server has another address than ours, put it into `WEBSTORM_MCP`.
+
+---
+
+This is an entry to a hackathon by Cloud9 and JetBrains, and not a product of either of them. The pictures of WebStorm on this page: Copyright © 2026 JetBrains s.r.o., used with permission. WebStorm and the WebStorm logo are trademarks of JetBrains s.r.o. ([www.jetbrains.com](https://www.jetbrains.com)).
