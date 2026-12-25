@@ -12,7 +12,9 @@ At the very end comes the one moment in which talking at the same time is right.
 
 ## Play
 
-Download [`no-you-go.html`](release/no-you-go/no-you-go.html), one file of 185 KB, and open it in Chrome or Edge. It needs no network, no microphone and no account. Hold any key.
+**[Play it in Chrome or Edge](https://myeotbeon.github.io/no-you-go/).** Hold any key.
+
+Or download [`no-you-go.html`](release/no-you-go/no-you-go.html), the same game in one file of 185 KB. It needs no network, no microphone and no account.
 
 - **Alone:** any key you like.
 - **With friends:** everybody holds a key of their own. People are seated the way their fingers lie on the keyboard.
