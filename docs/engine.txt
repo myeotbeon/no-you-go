@@ -1,0 +1,10 @@
+200 rounds of simulated squads (82 with 1, 44 with 2, 30 with 3, 21 with 4, 23 with 5), played again from the seed and the keys
+V8 14.6.202.34 against Chakra 11.0.26100.9818
+the same to the millisecond: 200 of 200
+
+The same two engines on 4000 numbers each, compared to the last digit:
+  Math.sin  differs in 85
+  Math.cos  differs in 105
+  Math.exp  differs in 386
+  Math.pow  differs in 7
+  Math.tanh differs in 1834
