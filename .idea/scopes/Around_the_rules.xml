@@ -1,0 +1,3 @@
+<component name="DependencyValidationManager">
+  <scope name="Around the rules" pattern="file[game]:src//*&amp;&amp;!file[game]:src/kernel//*&amp;&amp;!file[game]:src/sim//*" />
+</component>
