@@ -1035,9 +1035,25 @@ export function drawKey(ctx: CanvasRenderingContext2D, x: number, y: number, w: 
 const PUFF_W = 205
 const PUFF_H = 88
 
-function puff({ slot, seed, text, urgent }: Flyer): Puff {
+type Prints = Pick<Puff, 'print' | 'faded'>
+
+/** Whoever pulls a finger over their minute at home sees the same papers land again and again. Nobody has to print them again for that. */
+const printed = new Map<string, Prints>()
+
+function printsOf(paper: string): Prints {
+  const known = printed.get(paper)
+  if (known) return known
+  // More than any round has in it
+  if (printed.size >= 96) printed.clear()
+  const blank = { print: new Print(PUFF_W + 60, PUFF_H + 82), faded: new Print(PUFF_W + 60, PUFF_H + 82) }
+  printed.set(paper, blank)
+  return blank
+}
+
+function puff({ slot, seed: any, text, urgent }: Flyer): Puff {
   const [x, y] = SLOTS[slot % SLOTS.length] as Pt
-  return { x, y, seed: seed % 97, landed: new Spring(0.4, 300, 14), text, urgent, print: new Print(PUFF_W + 60, PUFF_H + 82), faded: new Print(PUFF_W + 60, PUFF_H + 82) }
+  const seed = any % 97
+  return { x, y, seed, landed: new Spring(0.4, 300, 14), text, urgent, ...printsOf(`${seed} ${urgent} ${text}`) }
 }
 
 /** A sentence that has been heard, as small as it is going to stay. */
