@@ -109,6 +109,30 @@ describe('Ledger', () => {
     expect(names(await Ledger.open('t', isRow, disk))).toEqual(['ada', 'bo', 'cy'])
   })
 
+  it('has nobody on the board twice when the staff were quicker than the disk', async () => {
+    const names = (ledger: Ledger<Row>): string[] => ledger.since(0).map((r) => r.name)
+    const disk = new IDBFactory()
+    const morning = await Ledger.open('t', isRow, disk)
+    await morning.append({ at: 1, name: 'ada' })
+    await morning.append({ at: 2, name: 'bo' })
+    const saved = morning.toFile()
+    morning.close()
+    let there = false
+    const late = { open: (name: string, version: number) => {
+      if (!there) throw new DOMException('not yet', 'UnknownError')
+      return disk.open(name, version)
+    } } as unknown as IDBFactory
+    const noon = await Ledger.open('t', isRow, late)
+    await noon.append({ at: 3, name: 'cy' })
+    expect(await noon.merge(saved)).toBe(2)
+    expect(names(noon)).toEqual(['ada', 'bo', 'cy'])
+    there = true
+    await noon.flush()
+    expect(noon.health).toBe('disk')
+    expect(names(noon)).toEqual(['ada', 'bo', 'cy'])
+    expect(names(await Ledger.open('t', isRow, disk))).toEqual(['ada', 'bo', 'cy'])
+  })
+
   it('merges a second machine once, and refuses other files', async () => {
     const disk = new IDBFactory()
     const a = await Ledger.open('t', isRow, disk)
@@ -220,6 +244,24 @@ describe('Stage and wall', () => {
     one.scope.close()
     vi.advanceTimersByTime(6000)
     expect(log.at(-1)).toBe('state 2')
+  })
+
+  it('belongs to the window that was touched last even if somebody puts the clock back', () => {
+    const { open } = hub()
+    const window = (name: string, picture: number): StageLink<number, string> => new StageLink(new Scope(name), 'x', () => picture, undefined, open)
+    const one = window('one', 1)
+    vi.advanceTimersByTime(1000)
+    window('two', 2)
+    const { log, handlers } = wallLog()
+    new WallLink<number, string>(new Scope('wall'), 'x', handlers, () => performance.now(), open)
+    vi.advanceTimersByTime(3000)
+    expect(log.at(-1)).toBe('state 2')
+    vi.setSystemTime(Date.now() - 3_600_000)
+    one.touch()
+    one.publish()
+    expect(log.at(-1)).toBe('state 1')
+    vi.advanceTimersByTime(10_000)
+    expect(log.at(-1)).toBe('state 1')
   })
 
   it('does not take another game for a wall, and does not talk over it, even if both were opened at once', () => {

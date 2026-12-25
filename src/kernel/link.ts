@@ -48,7 +48,9 @@ export class StageLink<S, E, W = never> {
   #seq = 0
   /** when somebody last touched this window, or when it was opened, ms since the epoch. A browser that opens two at once gets no tie out of it. */
   #touched = Date.now() + Math.random()
-  /** when a window that was touched later than this one was last heard */
+  /** the latest touch that another window has told us about */
+  #latest = 0
+  /** when a window that was touched later than this one was last heard, by a clock that nobody can put back */
   #outranked = -Infinity
 
   /**
@@ -63,7 +65,8 @@ export class StageLink<S, E, W = never> {
       const wire = message.data as Wire<S, E, W>
       if ('touched' in wire) {
         // That was not a wall. It was the same game in another window.
-        if (wire.touched > this.#touched) this.#outranked = Date.now()
+        this.#latest = Math.max(this.#latest, wire.touched)
+        if (wire.touched > this.#touched) this.#outranked = performance.now()
         return
       }
       if (this.#silent) return
@@ -76,12 +79,12 @@ export class StageLink<S, E, W = never> {
   }
 
   get #silent(): boolean {
-    return Date.now() - this.#outranked < LOST_MS
+    return performance.now() - this.#outranked < LOST_MS
   }
 
   /** Somebody has touched this window. If the wall was showing another one, it shows this one now. */
   touch(): void {
-    this.#touched = Date.now()
+    this.#touched = Math.max(Date.now(), this.#touched, this.#latest + 1)
     if (!this.#silent) return
     this.#outranked = -Infinity
     this.publish()

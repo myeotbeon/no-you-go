@@ -119,7 +119,7 @@ export async function openStage(app: Scope): Promise<void> {
     },
   }
   listenToKeys(app, hands)
-  listenToFingers(app, glass.canvas, hands)
+  listenToFingers(app, glass, hands)
   const pads = watchPads(hands)
   stayAwake(app)
   let last = 0

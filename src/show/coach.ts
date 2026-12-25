@@ -56,7 +56,7 @@ export class Coach {
           this.#from = at
           this.#teach(this.#alone ? 'Get everybody heard. Hold to talk.' : 'Get everybody heard. One at a time.', at, 2600)
         }
-        if (m.wave === 1 && !this.#alone && !stage.telling(at)) this.#teach('Shout all you like. Only the keys are on air.', at, 2600)
+        if (m.wave === 1 && !this.#alone && !stage.telling(at)) this.#teach(`Shout all you like. Only the ${stage.touch ? 'fingers' : 'keys'} are on air.`, at, 2600)
         if (m.wave === 8) this.#teach('Last one. Cloud nine!', at, 1800, 'good')
         return
       case 'cross':

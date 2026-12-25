@@ -25,7 +25,7 @@ Something to take home
 
 After every round there is a QR code on the screen. A phone pointed at it opens the same game and plays that squad's minute again, with sound. Nothing is recorded or uploaded for this: the whole minute is in the code. The second screen keeps it up for 45 seconds, even if the next squad is already playing.
 
-The phone needs a page to open, so somebody has to put no-you-go.html on the web once. Any place that shows it under an address with https will do, and nothing has to run there. Type that address into the staff panel, next to Take it home. If you opened the game from the web yourself, the address is already there. Then point a phone at the small QR code beside it: it should start to play. Without an address there is simply no QR code, and everything else works.
+The booth needs no internet for that, but the phone does: it needs a page to open. So somebody has to put no-you-go.html on the web once. Any place that shows it under an address with https will do, and nothing has to run there. Type that address into the staff panel, next to Take it home. If you opened the game from the web yourself, the address is already there. Then point a phone at the small QR code beside it: it should start to play. Without an address there is simply no QR code, and everything else works.
 
 Use the very same file on the web and at the booth. A different version may have different rules, and then a minute would not come out the same. The page notices, and says so.
 
@@ -37,7 +37,7 @@ Before the doors open
 
 During the day
 
-You do not have to do anything. A squad sits down, plays for about a minute, sings one last chord, sees its result and leaves. The next squad can hold a key as soon as the result says so. If nobody does, the game goes back to the title twenty-six seconds after the result came up. If a player walks away in the middle, a teammate takes over their chair. If all of them walk away, the game goes back to the title by itself.
+You do not have to do anything. A squad sits down, plays for about a minute, sings one last chord, sees its result and leaves. The next squad can hold a key as soon as the result says so. For the first few seconds, the same key means that the same person wants another go. After that the screen asks who is next. If nobody answers, the game goes back to the title twenty-six seconds after the result came up. If a player walks away in the middle, a teammate takes over their chair. If all of them walk away, the game goes back to the title by itself, and what the teammates finish without them does not go on the board, unless it was nearly over by then.
 
 Somebody asks how it works. "Hold a key until the sentence is out. Then let go." The game explains the rest in ten seconds. If two people try to talk at the same time, both have to start again, and that is the whole game.
 
@@ -50,6 +50,8 @@ A phone says that the rules have changed. The file on the web is not the one at 
 The game says that the keyboard is talking to another window. Click the game once.
 
 The staff panel says NOT SAVED. The browser runs in a private window, or the disk is full. The game keeps trying. Press Save everything before you close it.
+
+The game is open twice. The second screen shows the window that somebody touched last. Close the other one.
 
 The second screen went dark. Open it again from the staff panel. It catches up by itself, even in the middle of a round.
 

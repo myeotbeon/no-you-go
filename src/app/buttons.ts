@@ -1,6 +1,7 @@
 import type { Scope } from '../kernel/scope.ts'
 import type { Button } from '../show/booth.ts'
-import { SEAT_X, W } from '../stage/stage.ts'
+import { SEAT_X } from '../stage/stage.ts'
+import type { Glass } from './glass.ts'
 
 export interface Hands {
   press(button: Button, at: number): void
@@ -96,20 +97,19 @@ export function listenToKeys(scope: Scope, hands: Hands): void {
 }
 
 /** A finger or a mouse on a chair. */
-export function listenToFingers(scope: Scope, canvas: HTMLCanvasElement, hands: Hands): void {
+export function listenToFingers(scope: Scope, glass: Pick<Glass, 'canvas' | 'under'>, hands: Hands): void {
   const grip = new Grip(hands)
   const fingers = new Map<number, string>()
   let inFrontAt = -Infinity
   scope.listen(window, 'focus', () => (inFrontAt = performance.now()))
-  scope.listen<PointerEvent>(canvas, 'pointerdown', (e) => {
+  scope.listen<PointerEvent>(glass.canvas, 'pointerdown', (e) => {
     // The click that brings the window to the front is not somebody who wants to play.
     if (e.pointerType === 'mouse' && (e.button !== 0 || e.timeStamp - inFrontAt < 300)) return
     e.preventDefault()
-    const box = canvas.getBoundingClientRect()
-    const x = ((e.clientX - box.left) / box.width) * W
+    const [x] = glass.under(e)
     const seat = SEAT_X.reduce((best, sx, i) => (Math.abs(sx - x) < Math.abs((SEAT_X[best] as number) - x) ? i : best), 0)
     // There is one mouse, and it is one person wherever it clicks. A finger is whoever sits in the chair under it.
-    const button: Button = e.pointerType === 'mouse' ? { id: 'mouse', label: 'CLICK', x: seat / 4 } : { id: `touch:${seat}`, label: 'TOUCH', x: seat / 4, seat }
+    const button: Button = e.pointerType === 'mouse' ? { id: 'mouse', label: 'CLICK', x: seat / 4 } : { id: `touch:${seat}`, label: `P${seat + 1}`, x: seat / 4, seat }
     fingers.set(e.pointerId, button.id)
     grip.press(button, e.timeStamp)
   })
@@ -117,7 +117,8 @@ export function listenToFingers(scope: Scope, canvas: HTMLCanvasElement, hands: 
     const id = fingers.get(e.pointerId)
     if (!id) return
     fingers.delete(e.pointerId)
-    grip.release(id, e.timeStamp)
+    // Some people need two fingers for one chair.
+    if (![...fingers.values()].includes(id)) grip.release(id, e.timeStamp)
   }
   scope.listen<PointerEvent>(window, 'pointerup', lift)
   scope.listen<PointerEvent>(window, 'pointercancel', lift)

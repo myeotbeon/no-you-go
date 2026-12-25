@@ -18,6 +18,8 @@ export interface Chair {
   key?: string
   /** a person who has not touched anything for a while */
   away?: boolean
+  /** ...or whose key has been down all that time */
+  leans?: boolean
 }
 
 export const W = 1920
@@ -919,7 +921,7 @@ export class Stage {
       const label = chair.key ?? '?'
       const verdict = this.verdicts[seat]
       const held = channel.holding(seat)
-      const [words, alarm] = this.room > 0 ? (chair.away ? ['left early'] : [verdict?.text ?? 'was you', verdict?.worst]) : chair.away && !this.chorus ? ['still here? hold'] : this.#prompt(seat, channel)
+      const [words, alarm] = this.room > 0 ? (chair.away ? ['left early'] : [verdict?.text ?? 'was you', verdict?.worst]) : chair.away && !this.chorus ? [chair.leans ? 'let go, then hold' : 'still here? hold'] : this.#prompt(seat, channel)
       ctx.font = `30px ${FACE}`
       const ww = ctx.measureText(words).width
       ctx.font = `26px ${FACE}`

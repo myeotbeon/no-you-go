@@ -83,8 +83,11 @@ export class Ledger<T extends Stamped> {
         this.#db ??= await openDb(this.#factory, this.name)
         if (!this.#read) {
           // Usually this is the first thing in the morning. But a disk that only turns up at noon has a morning on it, too.
-          const before = await patiently(request<unknown[]>(this.#db.transaction(STORE, 'readonly').objectStore(STORE).getAll()))
-          this.#records.unshift(...before.filter(this.#isRecord))
+          const before = (await patiently(request<unknown[]>(this.#db.transaction(STORE, 'readonly').objectStore(STORE).getAll()))).filter(this.#isRecord)
+          // In the meantime somebody may have put the same morning back by hand, from the file they had saved.
+          const known = new Set(before.map((r) => JSON.stringify(r)))
+          for (const list of [this.#records, this.#unsaved]) list.splice(0, list.length, ...list.filter((r) => !known.has(JSON.stringify(r))))
+          this.#records.unshift(...before)
           // Another machine's day may have been added after this one's.
           this.#records.sort((a, b) => a.at - b.at)
           this.#read = true
@@ -115,8 +118,10 @@ export class Ledger<T extends Stamped> {
     }
     const known = new Set(this.#records.map((r) => JSON.stringify(r)))
     const fresh = file.records.filter(this.#isRecord).filter((r) => !known.has(JSON.stringify(r)))
-    for (const record of fresh) await this.append(record)
+    this.#records.push(...fresh)
     this.#records.sort((a, b) => a.at - b.at)
+    this.#unsaved.push(...fresh)
+    await this.flush()
     return fresh.length
   }
 

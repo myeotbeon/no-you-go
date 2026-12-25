@@ -4,6 +4,7 @@ import { CAST, type Name } from '../../src/sim/cast.ts'
 import { ART, AT_REST, drawMate, type Pose } from '../../src/stage/cast-art.ts'
 import { brush, curve, fill, halftone, INK, PAPER } from '../../src/stage/ink.ts'
 import { drawSky } from '../../src/stage/sky.ts'
+import { drawKey } from '../../src/stage/stage.ts'
 import { LABEL, LIVE, type Log, open, screen, seek, sticker } from './booth-shot.ts'
 import { KEY } from './key.ts'
 import { headline } from './props.ts'
@@ -40,12 +41,24 @@ function box(): void {
   ctx.restore()
 
   const u = h / 1080
-  const size = 1.62 * u
-  const ground = h + 34 * u
+  const size = 1.38 * u
+  const ground = h - 152 * u
   const middle = w / 2
-  mate(KEY, middle, ground + 10 * u, 1.06 * u, { look: [0, -1], lid: -0.7, mouth: 'wavy' }, 77)
-  const left = mate('dash', middle - 480 * u, ground, size, { open: 0.95, look: [0.9, -0.15], lid: -0.5, lean: 26 }, 7)
-  const right = mate('sorry', middle + 470 * u, ground, size, { open: 0.9, look: [-0.9, -0.15], lid: -0.5, lean: -34 }, 57)
+  const places = [middle - 480 * u, middle, middle + 470 * u] as const
+  mate(KEY, places[1], ground, 1.02 * u, { look: [0, -1], lid: -0.7, mouth: 'wavy' }, 77)
+  const left = mate('dash', places[0], ground, size, { open: 0.95, look: [0.9, -0.15], lid: -0.5, lean: 26 }, 7)
+  const right = mate('sorry', places[2], ground, size, { open: 0.9, look: [-0.9, -0.15], lid: -0.5, lean: -34 }, 57)
+  // One table, and a key for everybody. Two of them are down.
+  const table = curve([[-60, ground - 3 * u, 1], [middle, ground], [w + 60, ground - 3 * u, 1], [w + 60, h + 60, 1], [-60, h + 60, 1]], true)
+  fill(ctx, table, '#f4e6c3')
+  brush(ctx, table, 13 * u, 21, take)
+  for (const [i, label] of ['A', 'SPACE', 'ENTER'].entries()) {
+    ctx.save()
+    ctx.translate(places[i as 0], ground + 73 * u)
+    ctx.scale(2.7 * u, 2.7 * u)
+    drawKey(ctx, 0, 0, i === 0 ? 66 : 136, 40, label, i !== 1, 30 + i, take, 34)
+    ctx.restore()
+  }
 
   const top = 42 * u
   const bottom = 560 * u

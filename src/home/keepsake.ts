@@ -60,8 +60,8 @@ function print(ctx: CanvasRenderingContext2D, { minute, code }: Keepsake, take: 
   if (!code) return
   ctx.font = `42px ${FACE}`
   ctx.fillText('Take it home', CODE_X, 72)
-  ctx.font = `${fitting(ctx, 'Point your phone here.', 34, CODE - 4)}px ${FACE}`
-  ctx.fillText('Point your phone here.', CODE_X, 104)
+  ctx.font = `${fitting(ctx, 'Point a phone here.', 34, CODE - 4)}px ${FACE}`
+  ctx.fillText('Point a phone here.', CODE_X, 104)
 }
 
 /** Laid on top of the things that nobody heard. */

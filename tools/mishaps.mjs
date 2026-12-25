@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { numberOf } from '../src/home/number.ts'
-import { SEAT_X, W } from '../src/stage/stage.ts'
+import { H, SEAT_X, W } from '../src/stage/stage.ts'
 import { BUILD } from '../vite.config.ts'
 import { openBooth, wait } from './booth.ts'
 import { day } from './day.ts'
@@ -209,6 +209,22 @@ const MISHAPS = {
     await page.waitForFunction(() => window.sight.scene === 'check', undefined, { timeout: 20_000 })
     const taken = await page.evaluate(() => window.sight.chairs.flatMap((chair, seat) => (chair?.person ? [seat] : [])))
     must(`they are one person, in the chair that they have touched, but ${taken} is taken`, taken.join() === '1')
+  }),
+
+  'two friends share a telephone that is wider than the picture': () => inATab(async (page) => {
+    await page.setViewportSize({ width: 915, height: 332 })
+    await page.goto(pathToFileURL('dist/index.html').href)
+    await page.waitForFunction(() => window.sight)
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+    const on = (seat) => ({ id: seat, x: 915 / 2 + ((SEAT_X[seat] - W / 2) * 332) / H, y: 190 })
+    for (const fingers of [[on(0)], [on(0), on(1)]]) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers })
+      await wait(500)
+    }
+    await page.waitForFunction(() => window.sight.scene === 'check', undefined, { timeout: 20_000 })
+    const taken = await page.evaluate(() => window.sight.chairs.flatMap((chair, seat) => (chair?.person ? [seat] : [])))
+    must(`each of them has the chair under their finger, but ${taken} is taken`, taken.join() === '0,1')
   }),
 
   'the keys go to the second screen': () => asABooth(async ({ stage, wall }) => {

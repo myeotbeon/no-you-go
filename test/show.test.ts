@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Ledger } from '../src/kernel/ledger.ts'
+import { numberOf } from '../src/home/number.ts'
 import type { Channel as Wire } from '../src/kernel/link.ts'
 import { rng } from '../src/kernel/rng.ts'
 import { Scope } from '../src/kernel/scope.ts'
@@ -8,17 +9,19 @@ import { Book, type Entry, isEntry, printed } from '../src/show/book.ts'
 import { csv, summary } from '../src/show/daybook.ts'
 import { placeOf, Result } from '../src/show/scenes.ts'
 import { Show } from '../src/show/show.ts'
-import type { Moment } from '../src/sim/channel.ts'
+import type { Moment, Seat } from '../src/sim/channel.ts'
 import { newScript } from '../src/sim/script.ts'
 import { Replay } from '../src/sim/take.ts'
 import { NINE } from '../src/sim/waves.ts'
 import { lengths } from '../src/sound/lines.ts'
-import { type Chair, Stage } from '../src/stage/stage.ts'
+import { type Chair, SEAT_X, Stage } from '../src/stage/stage.ts'
 import { Bot, KEYS } from '../tools/bot.ts'
 
 const VOICES = lengths()
 const SPACE = KEYS[0] as Button
 const P = KEYS[2] as Button
+const Z: Button = { id: 'key:KeyZ', label: 'Z', x: 0.1 }
+const finger = (seat: Seat): Button => ({ id: `touch:${seat}`, label: `P${seat + 1}`, x: seat / 4, seat })
 const NOON = new Date(2026, 11, 25, 12).getTime()
 
 async function table(seed = 'table', more: Partial<Booth> = {}) {
@@ -93,7 +96,6 @@ describe('A visit', () => {
   })
 
   it('gives a finger the chair that it is on, and does not count it twice', async () => {
-    const finger = (seat: number): Button => ({ id: `touch:${seat}`, label: 'TOUCH', x: seat / 4, seat })
     const { booth, show, run, now } = await table('fingers')
     const taken = (): number[] => booth.stage.chairs.flatMap((chair, seat) => (chair?.person ? [seat] : []))
     run(500)
@@ -108,6 +110,44 @@ describe('A visit', () => {
     show.press(finger(3), now())
     run(200)
     expect(taken()).toEqual([1, 3])
+  })
+
+  it('lets a finger on any chair have another go, and is right about who has stayed', async () => {
+    for (let i = 0; i < 24; i++) {
+      const seat = [0, 1, 3, 4][i % 4] as Seat
+      const t = await table(`finger ${i}`)
+      const bot = new Bot(finger(seat), { lag: 300, rude: 0.5 }, `${i}`)
+      t.run(500)
+      bot.start(t.show, t.now())
+      t.until('result', [bot])
+      t.run(4500)
+      const told = listening(t.booth.stage)
+      // One finger is as good as another: this is still the same person.
+      t.show.press(finger(seat), t.now())
+      t.run(600)
+      expect(t.show.scene.name).toBe('join')
+      expect(told).not.toContain('Keep holding until the last word.')
+      const { chairs } = t.booth.stage
+      expect(chairs.map((chair) => chair?.person)).toEqual([0, 1, 2, 3, 4].map((other) => other === seat))
+      expect(new Set(chairs.map((chair) => chair?.who)).size).toBe(5)
+      const stayed = /^(\w+) stayed/.exec(told[0] ?? '')?.[1]
+      if (stayed) expect(chairs.some((chair) => chair?.who.toUpperCase() === stayed && !chair.person)).toBe(true)
+    }
+  })
+
+  it('does not put a finger that is on a teammate into the chair of somebody else', async () => {
+    const t = await table('next in line')
+    const bots = [finger(1), finger(3)].map((button) => new Bot(button, { lag: 260 }))
+    t.run(500)
+    bots[0]?.start(t.show, t.now())
+    t.until('play', bots)
+    t.show.release('touch:3', t.now())
+    while (!t.booth.stage.chairs[3]?.away) t.run(100, bots.slice(0, 1))
+    const told = listening(t.booth.stage)
+    t.show.press(finger(4), t.now())
+    t.run(300, bots.slice(0, 1))
+    expect(told).toContain('Somebody new? You are next!')
+    expect(t.booth.stage.chairs[3]).toMatchObject({ key: 'P4', away: true })
   })
 
   it.each([1, 3])('does not write down a round that was only played by %i bags on the keyboard', async (bags) => {
@@ -133,6 +173,100 @@ describe('A visit', () => {
   it('does not call somebody gone who only waits for their turn', async () => {
     const { booth } = await session(4, 'patient')
     expect(booth.stage.chairs.some((chair) => chair?.away)).toBe(false)
+  })
+
+  it('does not call somebody gone who would talk if anybody could hear them', async () => {
+    const { booth, show, run, until, now } = await table('unplugged')
+    run(500)
+    show.press(SPACE, now())
+    run(900)
+    show.release(SPACE.id, now())
+    until('play')
+    const { channel } = show.scene
+    channel.muted = () => true
+    run(20_000)
+    expect(booth.stage.chairs[2]?.away).toBeFalsy()
+    channel.muted = () => false
+    run(15_000)
+    expect(booth.stage.chairs[2]?.away).toBe(true)
+  })
+
+  it('gives a beginner the time to find out that they have to let go', async () => {
+    for (let i = 0; i < 10; i++) {
+      const { booth, show, run, until, now } = await table(`beginner ${i}`)
+      run(500)
+      show.press(SPACE, now())
+      until('play')
+      const { scene } = show
+      const told = listening(booth.stage)
+      // They read it four times before it sinks in.
+      while (told.filter((text) => text === 'Let go, then hold again.').length < 4) run(100)
+      run(700)
+      show.release(SPACE.id, now())
+      run(350)
+      show.press(SPACE, now())
+      run(100)
+      expect(show.scene).toBe(scene)
+      expect(booth.stage.chairs[2]?.away).toBeFalsy()
+    }
+  })
+
+  it('has a code and a free chair for the others when something has been left lying on a key', async () => {
+    let left = 0
+    for (let i = 0; i < 8; i++) {
+      const t = await table(`a bag on P ${i}`)
+      const bots = [SPACE, P].map((key) => new Bot(key, { lag: 260 }, `${i}`))
+      t.run(500)
+      bots[0]?.start(t.show, t.now())
+      t.until('play', bots)
+      t.run(4000, bots)
+      t.show.release(P.id, t.now())
+      t.show.press(P, t.now())
+      const seat = t.booth.stage.chairs.findIndex((chair) => chair?.key === 'P')
+      const chair = (): Chair | null | undefined => t.booth.stage.chairs[seat]
+      while (t.show.scene.name === 'play' && !t.booth.stage.chorus && !chair()?.away) t.run(100, bots.slice(0, 1))
+      if (!chair()?.away || t.booth.stage.chorus) continue
+      left++
+      expect(chair()?.leans).toBe(true)
+      if (i % 2 === 0) {
+        // Somebody takes the bag away. That is not a word of anybody's.
+        t.show.release(P.id, t.now())
+        expect(chair()).toMatchObject({ away: true, leans: false })
+      } else {
+        // Somebody else sits down, and the bag stays where it is.
+        t.show.press(Z, t.now())
+        expect(chair()).toMatchObject({ key: 'Z', away: false })
+        expect(t.show.scene.channel.holding(seat)).toBeGreaterThan(0)
+      }
+      t.until('result', bots.slice(0, 1))
+      const { take } = t.booth.book.today.at(-1) as Entry
+      expect(take.presses.some(([, , what]) => what === -1)).toBe(true)
+      expect(numberOf(take, 'abcd1234')).not.toBeNull()
+    }
+    expect(left).toBeGreaterThan(2)
+  })
+
+  it('writes down what somebody has done who only lets go when it is over', async () => {
+    for (let i = 0; i < 10; i++) {
+      const t = await table(`until the end ${i}`)
+      const bot = new Bot(SPACE, { lag: 300 }, `${i}`)
+      let wave = 0
+      const { stage } = t.booth
+      const handle = stage.handle.bind(stage)
+      stage.handle = (m, channel) => {
+        if (m.kind === 'wave') ({ wave } = m)
+        handle(m, channel)
+      }
+      t.run(500)
+      bot.start(t.show, t.now())
+      t.until('play', [bot])
+      // From the eighth cloud on, the next time they press is the last one.
+      while (wave < 7 || t.show.scene.channel.holding(2) > 0) t.run(1000 / 60, [bot])
+      while (t.show.scene.channel.holding(2) === 0) t.run(1000 / 60, [bot])
+      while (t.show.scene.name === 'play') t.run(1000 / 60)
+      expect(t.show.scene.name).toBe('result')
+      expect(t.booth.book.today).toHaveLength(1)
+    }
   })
 
   it('starts again from the title when the laptop has been asleep', async () => {
@@ -287,12 +421,11 @@ describe('A visit', () => {
     t.run(10_000, bots)
     for (const bot of bots) t.show.release(bot.button.id, t.now())
     const from = t.now()
-    const late: Button = { id: 'key:KeyZ', label: 'Z', x: 0.1 }
     const seated = (): boolean => t.booth.stage.chairs.some((chair) => chair?.key === 'Z')
     while (!seated() && t.now() < from + 60_000) {
-      t.show.press(late, t.now())
+      t.show.press(Z, t.now())
       t.run(200)
-      t.show.release(late.id, t.now())
+      t.show.release(Z.id, t.now())
       t.run(1300)
     }
     expect(t.now() - from).toBeLessThan(20_000)
@@ -440,6 +573,26 @@ describe('The strip under the table', () => {
       t.run(400, bots)
     }
     expect(told).toContain('Somebody new? You are next!')
+  })
+
+  it('does not talk about keys to people with a finger on the glass', async () => {
+    const { booth, run } = await table('glass')
+    const { stage } = booth
+    stage.touch = true
+    const told = listening(stage)
+    let shown = ''
+    for (let i = 0; i < 220; i++) {
+      run(100)
+      shown ||= stage.chairs.find((chair) => chair?.person)?.key ?? ''
+    }
+    expect(told).toContain('Hold your finger down to talk.')
+    expect(told.filter((text) => /key/i.test(text))).toEqual([])
+    expect(shown).toBe('TOUCH')
+    const lessons = await lesson(2)
+    lessons.stage.touch = true
+    lessons.see({ kind: 'wave', wave: 0, at: 0 })
+    lessons.see({ kind: 'wave', wave: 1, at: 9000 })
+    expect(lessons.told).toContain('Shout all you like. Only the fingers are on air.')
   })
 
   it('does not tell somebody to let go who has just been told to hold', async () => {
@@ -784,6 +937,35 @@ describe('What a key is called', () => {
     expect([called('Semicolon', 'ö'), called('Semicolon', 'Ñ'), called('BracketLeft', 'å'), called('Quote', 'æ')]).toEqual(['O', 'N', 'A', 'AE'])
     // Another alphabet, or a key that waits for the next one.
     expect([called('KeyQ', 'ㅂ'), called('Semicolon', 'ж'), called('KeyE', 'Dead'), called('Numpad4', 'ArrowLeft')]).toEqual(['Q', ';', 'E', '4'])
+  })
+})
+
+describe('Fingers on the glass', () => {
+  it('are on the chair that is under them, and two of them on one chair are one', async () => {
+    const { listenToFingers } = await import('../src/app/buttons.ts')
+    const on = new Map<string, (e: object) => void>()
+    const heard: string[] = []
+    vi.stubGlobal('window', {})
+    try {
+      // A telephone that is wider than the picture has a strip on either side: the picture begins at 300 here.
+      const glass = { canvas: {} as HTMLCanvasElement, under: ({ clientX }: { clientX: number }) => [(clientX - 300) * 4, 0] as const }
+      listenToFingers({ listen: (_: object, type: string, hear: (e: object) => void) => void on.set(type, hear) } as unknown as Scope, glass, {
+        press: ({ label, seat }) => heard.push(`${label} on ${seat}`),
+        release: (id) => heard.push(`${id} up`),
+      })
+      const touch = (type: string, pointerId: number, x = 0): void =>
+        on.get(type)?.({ pointerType: 'touch', pointerId, clientX: 300 + x / 4, clientY: 0, timeStamp: 0, preventDefault() {} })
+      touch('pointerdown', 1, SEAT_X[0])
+      touch('pointerdown', 2, SEAT_X[1])
+      touch('pointerdown', 3, SEAT_X[1])
+      touch('pointerup', 2)
+      expect(heard).toEqual(['P1 on 0', 'P2 on 1'])
+      touch('pointercancel', 3)
+      touch('pointerup', 1)
+      expect(heard.slice(2)).toEqual(['touch:1 up', 'touch:0 up'])
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
 

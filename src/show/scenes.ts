@@ -7,7 +7,7 @@ import { hello, newScript, textOf } from '../sim/script.ts'
 import { type Press, type Take, type Taken, withoutYou } from '../sim/take.ts'
 import { NINE } from '../sim/waves.ts'
 import { drawInvite, drawResults, pose, type Results, RESULTS_READY, RESULTS_STAY } from '../stage/results.ts'
-import type { Chair } from '../stage/stage.ts'
+import type { Chair, Stage } from '../stage/stage.ts'
 import { type Book, printed, type Table, tableOf } from './book.ts'
 import type { Booth, Button, Cue, Live, Scene } from './booth.ts'
 import { Coach } from './coach.ts'
@@ -138,6 +138,9 @@ export class Title extends OnAir {
   }
 }
 
+/** What is on the chair of whoever is only showing it. */
+const anybody = ({ touch }: Stage): string => (touch ? 'TOUCH' : 'ANY KEY')
+
 /** Twelve seconds of somebody else playing, for whoever is standing behind and wondering. */
 export class Demo extends OnAir {
   readonly name = 'demo'
@@ -153,7 +156,7 @@ export class Demo extends OnAir {
     const { stage } = booth
     stage.clear()
     stage.hush()
-    stage.sit(MIDDLE, { who: spare, person: true, key: 'ANY KEY' })
+    stage.sit(MIDDLE, { who: spare, person: true, key: anybody(stage) })
     stage.cards = stage.altimeter = true
     stage.height = null
     this.channel = new Channel(stage.chairs as Chair[], [NINE[2], NINE[4]] as (typeof NINE)[number][], newScript(booth.lengths), booth.seed(), now)
@@ -191,7 +194,7 @@ export class Demo extends OnAir {
       }
       if (m.kind === 'talk' && m.seat === MIDDLE && this.#lesson === 2) {
         this.#lesson = 3
-        stage.tell('Hold your key to talk.', now)
+        stage.tell(`Hold your ${stage.touch ? 'finger down' : 'key'} to talk.`, now)
       }
       if (m.kind === 'cross' && m.seats.includes(MIDDLE)) {
         if (this.#lesson === 1) {
@@ -235,12 +238,12 @@ export class Join extends OnAir {
     const seed = booth.seed()
     let old: Name | undefined
     const taken = stage.chairs.flatMap((chair) => (chair ? [chair.who] : []))
-    if (new Set(taken).size < 4 || stage.chairs.some((chair) => chair?.person && chair.key !== 'ANY KEY')) {
+    if (new Set(taken).size < 4 || stage.chairs.some((chair) => chair?.person && chair.key !== anybody(stage))) {
       // After a session: a new table, except for the one they have something to try out on.
-      old = stays === null || stays === first.seat ? undefined : stage.chairs[stays]?.who
+      const mine = first.seat ?? MIDDLE
+      old = stays === null || stays === mine ? undefined : stage.chairs[stays]?.who
       const fresh = castFour(rng(seed)).filter((who) => who !== old)
-      for (const seat of EVERY_SEAT) if (seat !== MIDDLE) stage.sit(seat, { who: seat === stays && old ? old : (fresh.pop() as Name), person: false })
-      stage.sit(MIDDLE, null)
+      for (const seat of EVERY_SEAT) stage.sit(seat, seat === mine ? null : { who: seat === stays && old ? old : (fresh.pop() as Name), person: false })
     }
     stage.clear()
     stage.title = false
@@ -248,8 +251,8 @@ export class Join extends OnAir {
     stage.height = 0
     stage.cards = stage.altimeter = false
     const sitting = stage.chairs.map((chair) => chair?.who)
-    const spare = stage.chairs[MIDDLE]?.who ?? (rng(seed).shuffle(NAMES).find((n) => !sitting.includes(n)) as Name)
-    stage.sit(MIDDLE, { who: spare, person: false })
+    const spare = rng(seed).shuffle(NAMES).find((n) => !sitting.includes(n)) as Name
+    for (const seat of EVERY_SEAT) stage.sit(seat, { who: stage.chairs[seat]?.who ?? spare, person: false })
     this.channel = new Channel(everybody(stage.chairs, spare), [], hello(booth.lengths), seed, at)
     this.#from = at
     this.#until = at + 7000
@@ -391,12 +394,14 @@ export class Check extends OnAir {
 
 /** Somebody who has had something to say for this long, and has not even tried, is at another booth by now. */
 const GONE_AFTER = 11_000
+/** With a key down it may be a bag, or a beginner who is being told to let go. They get this long. */
+const LEANS_FOR = 16_000
 /** ...and if somebody new holds a key, a chair is free much sooner. */
 const FREE_AFTER = 5000
 /** Holding a key for this long after the last word: they are waiting for more to come out. */
 const STUCK_AFTER = 700
-/** Not one key for this long, not even for the last chord: the teammates have finished the round among themselves, and it is nobody's result. */
-const NOBODY_FOR = 15_000
+/** No finger has gone down or up for this long, not even for the last chord: they have left. */
+const NOBODY_FOR = 25_000
 
 /** Nine clouds, about a minute, and then once more everybody at the same time. */
 export class Play extends OnAir {
@@ -414,8 +419,8 @@ export class Play extends OnAir {
   /** how long each of them has been holding a key that has nothing more to give, ms */
   readonly #stuck = new Map<Seat, number>()
   #last: number
-  /** when one of them pressed something for the last time */
-  #pressed: number
+  /** when one of their fingers last went down or up */
+  #moved: number
   readonly #coach: Coach
   #finale: Finale | null = null
   /** how many of them have played. Whoever only joins in on the last chord has not */
@@ -434,7 +439,7 @@ export class Play extends OnAir {
     this.#reporter = new Reporter(this.#take.seats, this.#from)
     this.channel = new Channel(this.#take.seats, NINE, newScript(booth.lengths), this.#take.seed, this.#from)
     for (const seat of owners.values()) this.#idle.set(seat, 0)
-    this.#last = this.#pressed = now
+    this.#last = this.#moved = now
     stage.clear()
     stage.hush()
     stage.height = null
@@ -465,7 +470,12 @@ export class Play extends OnAir {
     this.#idle.set(seat, Math.max(GONE_AFTER, this.#idle.get(seat) ?? 0))
     this.#log(now, seat, -1)
     this.channel.standIn(seat, now)
-    stage.sit(seat, { ...(stage.chairs[seat] as Chair), away: true })
+    stage.sit(seat, { ...(stage.chairs[seat] as Chair), away: true, leans: this.#holds(seat) })
+  }
+
+  /** There is something on one of their keys. */
+  #holds(seat: Seat): boolean {
+    return (this.#down.get(seat)?.size ?? 0) > 0
   }
 
   /** Somebody alone may use any key they like. A squad has one each. */
@@ -474,8 +484,10 @@ export class Play extends OnAir {
   }
 
   /** A key nobody owns: somebody new, or somebody who has forgotten which one was theirs. They get the chair that has been quiet for the longest time. */
-  #welcome({ id, label }: Button): Seat | undefined {
-    const [longest] = [...this.#idle].filter(([, idle]) => idle > FREE_AFTER).sort((a, b) => b[1] - a[1])
+  #welcome({ id, label, seat: chosen }: Button): Seat | undefined {
+    // A finger on a chair has chosen that one, and a teammate is sitting in it.
+    if (chosen !== undefined) return undefined
+    const [longest] = [...this.#idle].filter(([seat, idle]) => idle > FREE_AFTER && (this.channel.standingIn(seat) || !this.#holds(seat))).sort((a, b) => b[1] - a[1])
     if (!longest) return undefined
     const { stage } = this.booth
     const [seat] = longest
@@ -492,10 +504,11 @@ export class Play extends OnAir {
 
   override press(button: Button, at: number): void {
     const { id } = button
+    const { channel } = this
     const known = this.#seat(id)
     // They have all gone, and here is somebody new. The key may well be the same one: most people start with Space.
     // Silence alone does not prove it, though: two shy people can be quiet for half a minute.
-    const gone = [...this.#idle].every(([seat, idle]) => this.channel.standingIn(seat) || (known === undefined && idle > FREE_AFTER))
+    const gone = [...this.#idle].every(([seat, idle]) => idle > FREE_AFTER && (channel.standingIn(seat) || (known === undefined && !this.#holds(seat))))
     // But if everybody has just been asked to join in on the last chord, a key is only the answer.
     if (gone && !this.#finale) return this.leave(at, () => new Join(this.booth, button, at))
     const seat = known ?? this.#welcome(button)
@@ -505,22 +518,38 @@ export class Play extends OnAir {
       return
     }
     const fingers = this.#down.get(seat) ?? new Set()
+    // Whatever still lies on another key of theirs has nothing more to give. This is a finger.
+    if (channel.standingIn(seat) || !(channel.talking(seat) || channel.waiting(seat))) for (const old of fingers) this.release(old, at)
     this.#down.set(seat, fingers.add(id))
     this.#idle.set(seat, 0)
-    this.#pressed = at
+    this.#moved = at
     const chair = this.booth.stage.chairs[seat] as Chair
     if (chair.away) this.booth.stage.sit(seat, { ...chair, away: false })
     if (fingers.size > 1) return
     this.#log(at, seat, 1)
-    this.channel.down(seat, at)
+    channel.down(seat, at)
   }
 
   override release(id: string, at: number): void {
     const seat = this.#seat(id)
     const fingers = seat === undefined ? undefined : this.#down.get(seat)
     if (seat === undefined || !fingers?.delete(id) || fingers.size > 0) return
+    // Nobody lets go from another booth.
+    this.#idle.set(seat, 0)
+    this.#moved = at
+    if (this.channel.standingIn(seat)) {
+      // The teammate goes on. After somebody has gone, the next thing to write down is that they are back.
+      const { stage } = this.booth
+      stage.sit(seat, { ...(stage.chairs[seat] as Chair), leans: false })
+      return
+    }
     this.#log(at, seat, 0)
     this.channel.up(seat, at)
+  }
+
+  /** The teammates have finished it among themselves, and it is nobody's result. */
+  #deserted(now: number): boolean {
+    return [...this.#idle.keys()].every((seat) => this.channel.standingIn(seat) || (!this.#holds(seat) && now - this.#moved > NOBODY_FOR))
   }
 
   #result(now: number): Result {
@@ -537,7 +566,7 @@ export class Play extends OnAir {
     if (this.#finale) {
       this.channel.advance(now)
       this.#finale.tick(this.channel.now, ears)
-      if (this.#finale.over) this.leave(now, () => (now - this.#pressed > NOBODY_FOR ? new Title(this.booth, now) : this.#result(now)))
+      if (this.#finale.over) this.leave(now, () => (this.#deserted(now) ? new Title(this.booth, now) : this.#result(now)))
       return
     }
     for (const m of this.air(now)) {
@@ -560,11 +589,11 @@ export class Play extends OnAir {
     }
     for (const [seat, before] of this.#idle) {
       // A key that is down and has nothing more to give is nobody's finger. Perhaps it is a bag on the space bar.
-      const gives = (this.#down.get(seat)?.size ?? 0) > 0 && this.#stuck.get(seat) === 0
-      const waits = this.channel.standingIn(seat) || (this.channel.hand(seat).length > 0 && !gives)
+      const gives = this.#holds(seat) && this.#stuck.get(seat) === 0
+      const waits = this.channel.standingIn(seat) || (this.channel.hand(seat).length > 0 && !gives && !this.channel.muted(seat))
       const idle = waits ? before + spent : before
       this.#idle.set(seat, idle)
-      if (idle >= GONE_AFTER && !this.channel.standingIn(seat)) this.#leave(seat, now)
+      if (idle >= (this.#holds(seat) ? LEANS_FOR : GONE_AFTER) && !this.channel.standingIn(seat)) this.#leave(seat, now)
     }
     // Nobody left at the table: do not make the next visitor wait for the end.
     if ([...this.#idle.values()].every((idle) => idle > GONE_AFTER + 5000)) this.leave(now, () => new Title(this.booth, now))
@@ -573,6 +602,9 @@ export class Play extends OnAir {
 
 /** Whoever wants another go takes it soon after they have been asked. After that, the same key is somebody else's. */
 const AGAIN_FOR = 4000
+
+/** On glass they hold the strip, and not their chair. One finger is as good as another. */
+const whose = (key: string | undefined): string | undefined => (/^P\d$/.test(key ?? '') ? 'a finger' : key)
 
 const PLACES = ['th', 'st', 'nd', 'rd']
 const nth = (n: number): string => `${n}${(n % 100 > 10 && n % 100 < 14 ? undefined : PLACES[n % 10]) ?? 'th'}`
@@ -612,7 +644,7 @@ export class Result extends OnAir {
     this.#from = now
     const box = withoutYou(take, NINE, newScript(booth.lengths))
     const name = squadName(rng(`${take.seed}/name`))
-    this.#keys = new Set(stage.chairs.flatMap((chair) => (chair?.person ? [chair.key] : [])))
+    this.#keys = new Set(stage.chairs.flatMap((chair) => (chair?.person ? [whose(chair.key)] : [])))
     this.#stays = lesson(report, take.seats)
     const table = tableOf(people)
     const rank = book.rank(report.height, table)
@@ -655,7 +687,7 @@ export class Result extends OnAir {
 
   override get words(): string {
     const { name, height, place, advice: lesson } = this.results
-    return `${name}: ${printed(height)} of nine clouds. ${place}. ${lesson} ${this.#again}.`
+    return `${name}: ${printed(height)} of nine clouds. ${place}. ${lesson} Hold ${this.booth.stage.touch ? 'a finger here' : 'any key'} for the next round.`
   }
 
   override press(button: Button, at: number): void {
@@ -677,7 +709,7 @@ export class Result extends OnAir {
     const [first, ...friends] = this.#held.values()
     if (first && now - first.at > 450) {
       // A key that nobody had, or that goes down late: the last squad has got up, and all of this was about somebody else.
-      const same = this.#keys.has(first.button.label) && !this.#late(first.at)
+      const same = this.#keys.has(whose(first.button.label)) && !this.#late(first.at)
       this.leave(now, () => new Join(this.booth, first.button, now, { again: same && this.results.people === 1 && friends.length === 0, friends: friends.map((f) => f.button), stays: same ? this.#stays : null }))
     } else if (now > this.#from + RESULTS_STAY) this.leave(now, () => new Title(this.booth, now))
   }
