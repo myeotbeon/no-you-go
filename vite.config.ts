@@ -19,7 +19,8 @@ export default defineConfig({
   },
   plugins: [viteSingleFile()],
   // The booth runs in Chrome or Edge. What somebody takes home is opened by whatever is on their telephone.
-  build: { target: ['chrome130', 'safari17', 'firefox128'], chunkSizeWarningLimit: 2000 },
+  // The polyfill would only bring a fetch() into a file that has nothing to fetch.
+  build: { target: ['chrome130', 'safari17', 'firefox128'], chunkSizeWarningLimit: 2000, modulePreload: { polyfill: false } },
   // Some of the tests play whole evenings. A slow laptop may take its time.
   test: { testTimeout: 60_000, coverage: { include: ['src/**/*.ts'] } },
 })

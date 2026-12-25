@@ -4,21 +4,16 @@ import { DEAF } from '../../src/show/booth.ts'
 import { Book, isEntry } from '../../src/show/book.ts'
 import { Show } from '../../src/show/show.ts'
 import { lengths } from '../../src/sound/lines.ts'
-import { setFace } from '../../src/stage/bubble.ts'
-import face from '../../src/stage/caprasimo.woff2?inline'
 import { Stage } from '../../src/stage/stage.ts'
 import { look } from '../../src/wall/sight.ts'
 import { Wall } from '../../src/wall/wall.ts'
 import { Bot, KEYS } from '../bot.ts'
 import { day } from '../day.ts'
 import { cost } from './cost.ts'
+import { num, paper, q } from './paper.ts'
 
 /** The wall after a made-up day: ?squads=20&people=3&t=20 is twenty seconds into a live session, &chord=1.5 a second and a half into the last chord, &after=9 nine seconds after its end, &idle=5 without anybody. */
-const q = new URLSearchParams(location.search)
-const num = (key: string, or: number): number => Number(q.get(key) ?? or)
-document.fonts.add(await new FontFace('Caprasimo', `url(${face})`).load())
-setFace('Caprasimo')
-const ctx = (document.getElementById('c') as HTMLCanvasElement).getContext('2d', { alpha: false, willReadFrequently: false }) as CanvasRenderingContext2D
+const ctx = await paper()
 const { book } = await day(num('squads', 20), q.get('seed') ?? 'wall')
 const voices = lengths()
 const r = rng(`${q.get('seed') ?? 'wall'} live`)

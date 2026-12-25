@@ -4,22 +4,17 @@ import { DEAF } from '../../src/show/booth.ts'
 import { Book, isEntry } from '../../src/show/book.ts'
 import { Show } from '../../src/show/show.ts'
 import { lengths } from '../../src/sound/lines.ts'
-import { setFace } from '../../src/stage/bubble.ts'
 import { Stage } from '../../src/stage/stage.ts'
-import face from '../../src/stage/caprasimo.woff2?inline'
 import { Bot, KEYS } from '../bot.ts'
 import { cost } from './cost.ts'
+import { num, paper, q } from './paper.ts'
 
 /**
  * Any moment of any session, without waiting for it.
  * ?people=1&at=2000 presses at two seconds; &scene=play&t=14 stops 14 seconds into that scene; &until=cross stops at the first such moment after t.
  * &plus=20 goes on for another 20 seconds. &sheet=2.5 prints nine pictures on one page, two and a half seconds apart.
  */
-const q = new URLSearchParams(location.search)
-const num = (key: string, or: number): number => Number(q.get(key) ?? or)
-document.fonts.add(await new FontFace('Caprasimo', `url(${face})`).load())
-setFace('Caprasimo')
-const ctx = (document.getElementById('c') as HTMLCanvasElement).getContext('2d', { alpha: false, willReadFrequently: false }) as CanvasRenderingContext2D
+const ctx = await paper()
 const seeds = rng(q.get('seed') ?? 'film')
 const stage = new Stage()
 const book = new Book(await Ledger.open('film', isEntry, undefined))

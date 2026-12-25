@@ -1,5 +1,5 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Nine mishaps" type="NodeJSConfigurationType" application-parameters="" path-to-js-file="tools/mishaps.mjs" working-dir="$PROJECT_DIR$">
+  <configuration default="false" name="Mishaps at a booth" type="NodeJSConfigurationType" application-parameters="" path-to-js-file="tools/mishaps.mjs" working-dir="$PROJECT_DIR$">
     <method v="2">
       <option name="NpmBeforeRunTask" enabled="true">
         <package-json value="$PROJECT_DIR$/package.json" />

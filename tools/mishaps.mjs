@@ -168,9 +168,10 @@ const MISHAPS = {
     await wall.close()
     await hold(stage, 'Space', 900)
     await staff()
-    const [again] = await Promise.all([context.waitForEvent('page'), stage.getByText('Open the second screen').click()])
+    await stage.getByText('Open the second screen').click()
     await stage.getByText('Done').click()
-    await again.waitForFunction(() => window.sight?.live?.take.presses.length > 0)
+    while (context.pages().length < 2) await wait(50)
+    for (const page of context.pages()) if (page !== stage) await page.waitForFunction(() => window.sight?.live?.take.presses.length > 0)
     must('the round has gone on', (await scene(stage)) === 'play')
   }),
 

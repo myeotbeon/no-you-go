@@ -23,9 +23,9 @@ Allow ten minutes for setting up. The game never needs the internet.
 
 ## Something to take home
 
-After every round there is a code on the screen. A telephone that is pointed at it opens the same game and plays that squad's minute again, with sound. Nothing is recorded or uploaded for this: the whole minute is in the code.
+After every round there is a code on the screen. A telephone that is pointed at it opens the same game and plays that squad's minute again, with sound. Nothing is recorded or uploaded for this: the whole minute is in the code. The second screen keeps it up while the next squad is already playing.
 
-The telephone needs a page to open, so somebody has to put `no-you-go.html` on the web once. Any place that shows it under an address with https will do, and nothing has to run there. Type that address into the staff panel, next to *Take it home*. If you opened the game from the web yourself, the address is already there. Without one there is simply no code, and everything else works.
+The telephone needs a page to open, so somebody has to put `no-you-go.html` on the web once. Any place that shows it under an address with https will do, and nothing has to run there. Type that address into the staff panel, next to *Take it home*. If you opened the game from the web yourself, the address is already there. Then point a telephone at the small code beside it: it should start to play. Without one there is simply no code, and everything else works.
 
 Use the very same file on the web and at the booth. A different version may have different rules, and then a minute would not come out the same. The page notices, and says so.
 
