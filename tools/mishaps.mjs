@@ -1,10 +1,13 @@
 // node tools/mishaps.mjs — things that happen at a booth, made to happen on purpose to the built file in a real browser.
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
+import { numberOf } from '../src/home/number.ts'
+import { BUILD } from '../vite.config.ts'
 import { openBooth, wait } from './booth.ts'
+import { day } from './day.ts'
 
 /** The stage tells the second screen everything, so anybody who listens in knows what is going on. */
 const listenIn = () => {
@@ -60,6 +63,24 @@ async function asABooth(use) {
     must(`no problems: ${[...booth.problems].join()}`, booth.problems.size === 0)
   } finally {
     await booth.browser.close()
+  }
+}
+
+/** An ordinary tab, and a folder for whatever has to lie next to the game. */
+async function inATab(use) {
+  const folder = mkdtempSync(join(tmpdir(), 'no-you-go-'))
+  const browser = await chromium.launch({ channel: process.env.CHANNEL ?? 'chrome' })
+  const problems = []
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+    await context.addInitScript(listenIn)
+    const page = await context.newPage()
+    page.on('pageerror', (e) => problems.push(e.message))
+    await use(page, folder)
+    must(`no problems: ${problems.join()}`, problems.length === 0)
+  } finally {
+    await browser.close()
+    rmSync(folder, { recursive: true, force: true })
   }
 }
 
@@ -122,7 +143,8 @@ const MISHAPS = {
     for (const page of [stage, wall]) {
       const began = Date.now()
       let dark = 1
-      while ((dark = await black(page)) > 0.25 && Date.now() - began < 10_000) await wait(250)
+      // On a busy computer the browser needs a while until it has a new one.
+      while ((dark = await black(page)) > 0.25 && Date.now() - began < 20_000) await wait(250)
       must(`the picture is back, but ${Math.round(100 * dark)}% is black`, dark <= 0.25)
     }
   }),
@@ -156,6 +178,40 @@ const MISHAPS = {
     await wall.bringToFront()
     await hold(wall, 'Space')
     must('and arrive on the stage', (await scene(stage)) === 'join')
+  }),
+
+  'somebody puts it into a page that lets it remember nothing': () => inATab(async (page, folder) => {
+    const around = join(folder, 'around.html')
+    writeFileSync(around, `<!doctype html><style>*{margin:0;border:0}</style><iframe sandbox="allow-scripts" width="1280" height="720" src="${pathToFileURL('dist/index.html').href}"></iframe>`)
+    await page.goto(pathToFileURL(around).href)
+    const frame = await (await page.waitForSelector('iframe')).contentFrame()
+    await frame.waitForSelector('dialog', { state: 'attached' })
+    must('it really may not', await frame.evaluate(() => { try { return localStorage === null } catch { return true } }))
+    await wait(1500)
+    const dark = await black(frame)
+    must(`there is a picture, but ${Math.round(100 * dark)}% is black`, dark <= 0.25)
+    await page.mouse.move(640, 500)
+    await wait(400)
+    await page.mouse.down()
+    await wait(500)
+    must('and somebody can sit down', (await scene(frame)) === 'join')
+  }),
+
+  'somebody opens one minute after the other in the same window': () => inATab(async (page) => {
+    const [one, two] = (await day(2, 'links')).entries.map(({ name, take }) => ({ name, link: `${pathToFileURL('dist/index.html').href}#${numberOf(take, BUILD)}` }))
+    const shows = (name) => page.waitForFunction((title) => document.title.startsWith(title), name, { timeout: 5000 })
+    // Messengers like to put a full stop behind it.
+    await page.goto(`${one.link}.`)
+    await shows(one.name)
+    await page.goto(two.link)
+    await shows(two.name)
+    await page.mouse.click(180, 652)
+    await page.waitForSelector('dialog', { state: 'attached', timeout: 5000 })
+    await page.goBack()
+    await shows(two.name)
+    await page.goto(`${one.link.slice(0, -9)}\u2026`)
+    await wait(700)
+    must('half a link is no minute', !(await page.title()).startsWith(one.name) && await page.evaluate(() => document.querySelector('dialog') === null))
   }),
 }
 

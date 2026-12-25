@@ -4,9 +4,12 @@ import { Print } from '../stage/cel.ts'
 import { boil, brush, INK } from '../stage/ink.ts'
 import { fitting, sheet } from '../stage/results.ts'
 import { drawChart, drawCode } from './chart.ts'
-import { lostIn, type Minute, minute } from './minute.ts'
+import { essential, lostIn, type Minute, minute } from './minute.ts'
 import { numberOf } from './number.ts'
 import { type Modules, qr } from './qr.ts'
+
+/** With more digits than this, the dots get too small for a telephone at arm's length. */
+const DENSE = 800
 
 /** What is left of a squad: their minute, and a way to take it home. */
 export interface Keepsake {
@@ -17,8 +20,11 @@ export interface Keepsake {
 
 /** @param home the address of this same file, for somebody who is not here */
 export function keep(take: Take, build: string, lengths: Readonly<Record<string, number>>, home?: string): Keepsake {
-  const number = home ? numberOf(take, build) : null
-  return { minute: minute(take, lengths), code: number === null ? null : qr(`${home}#`, String(number)) }
+  const all = minute(take, lengths)
+  if (!home) return { minute: all, code: null }
+  const whole = numberOf(take, build)
+  const number = whole !== null && String(whole).length <= DENSE ? whole : numberOf(essential(take, all, lengths), build)
+  return { minute: all, code: number === null ? null : qr(`${home}#`, String(number)) }
 }
 
 /** The second page of the result. By now everybody has read the first one. */
@@ -52,8 +58,10 @@ function print(ctx: CanvasRenderingContext2D, { minute, code }: Keepsake, take: 
   ctx.font = `${fitting(ctx, verdict(minute), 34, wide)}px ${FACE}`
   ctx.fillText(verdict(minute), 60, 496)
   if (!code) return
-  ctx.font = `46px ${FACE}`
-  ctx.fillText('Take it home', CODE_X, 88)
+  ctx.font = `42px ${FACE}`
+  ctx.fillText('Take it home', CODE_X, 72)
+  ctx.font = `${fitting(ctx, 'Point your phone here.', 34, CODE - 4)}px ${FACE}`
+  ctx.fillText('Point your phone here.', CODE_X, 104)
 }
 
 /** Laid on top of the things that nobody heard. */

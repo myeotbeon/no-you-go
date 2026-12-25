@@ -24,7 +24,14 @@ export interface Channel {
 
 export type OpenChannel = (name: string) => Channel
 
-const browserChannel: OpenChannel = (name) => new BroadcastChannel(name)
+/** Where a page may not talk to other windows, there is no second screen. Everything else goes on. */
+const browserChannel: OpenChannel = (name) => {
+  try {
+    return new BroadcastChannel(name)
+  } catch {
+    return { postMessage() {}, close() {}, onmessage: null }
+  }
+}
 
 export const BEAT_MS = 1000
 /** Three missed beats and the wall admits it has lost the stage. */

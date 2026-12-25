@@ -93,8 +93,8 @@ const sheets = [0, 1, 2]
 let prints: Print[] = []
 let printed = ''
 
-export type Offer = 'hear' | 'again' | ''
-const OFFERS: Record<Offer, string> = { hear: 'Tap to hear it', again: 'Once more?', '': '' }
+export type Offer = 'hear' | 'go' | 'again' | ''
+const OFFERS: Record<Offer, string> = { hear: 'Tap to hear it', go: 'Tap to go on', again: 'Once more?', '': '' }
 
 /** What a finger would do, with the sign in front of it that everybody knows from their telephone. */
 function drawOffer(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, take: number): void {
@@ -143,8 +143,8 @@ export function drawLeaf(ctx: CanvasRenderingContext2D, leaf: Leaf, rerun: Rerun
   drawFrame(ctx, screen, 630, take)
   // The signs on the desks are under there when it is over.
   const done = rerun.t > minute.ms
-  // One plaque at a time: as long as nobody has tapped, the only thing to read is what to do.
-  if (!done && offer !== 'hear') caption(ctx, rerun.note, screen.x + screen.w + 8, screen.y + screen.h - legend * 1.3, 'right', legend * 1.05, take)
+  // One plaque at a time: if it is waiting for a finger, the only thing to read is what to do.
+  if (!done && !offer) caption(ctx, rerun.note, screen.x + screen.w + 8, screen.y + screen.h - legend * 1.3, 'right', legend * 1.05, take)
   const beat = 1 + 0.03 * Math.sin(now / 220)
   if (offer) drawOffer(ctx, OFFERS[offer], screen.x - 8, done ? screen.y + screen.h * 0.08 : screen.y + screen.h - legend * 1.5, legend * 1.25 * beat, take)
 }

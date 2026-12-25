@@ -62,8 +62,11 @@ class Screening {
       const chair = this.stage.chairs[seat]
       if (chair?.person && what !== 0 && (chair.away ?? false) !== (what < 0)) this.stage.sit(seat, { ...chair, away: what < 0 })
     }
-    const moments = this.#replay.advance(t)
-    for (const moment of moments) {
+    const moments: Moment[] = []
+    for (const moment of this.#replay.advance(t)) {
+      // Nobody listens to the channel any more after the ninth cloud, because from then on all of them may talk.
+      if (this.ended !== null) break
+      moments.push(moment)
       this.stage.handle(moment, this.channel)
       if (moment.kind === 'end') this.ended = moment.at
     }
@@ -97,7 +100,8 @@ export class LiveAct implements Act {
   readonly #check: boolean
   readonly #screen: Screening
   readonly #coach: Coach
-  readonly #ears: Ears
+  /** The wall hangs next to the loudspeaker of the stage and has none of its own. */
+  ears: Ears = DEAF
   #finale: Finale | null = null
   #known: number
   #finished = false
@@ -105,11 +109,8 @@ export class LiveAct implements Act {
   #warned = false
   lost = 0
 
-  /**
-   * @param heights the ones to beat: the best of the day, and the squad before
-   * @param ears the wall hangs next to the loudspeaker of the stage and has none of its own
-   */
-  constructor({ name, take, t, check }: Session, chairs: readonly (Chair | null)[], heights: { record: number; last: number }, lengths: Lengths, ears = DEAF) {
+  /** @param heights the ones to beat: the best of the day, and the squad before */
+  constructor({ name, take, t, check }: Session, chairs: readonly (Chair | null)[], heights: { record: number; last: number }, lengths: Lengths) {
     this.#name = check ? 'Mic check!' : name
     this.#take = take
     this.#check = check
@@ -118,14 +119,13 @@ export class LiveAct implements Act {
     const { stage } = this.#screen
     stage.record = heights.record
     stage.last = heights.last
-    stage.checking = check
+    stage.checking = check ? 'now' : null
     stage.cards = stage.altimeter = !check
     if (check) {
       stage.height = 0
       stage.tell('Everybody at once!', t, 9000)
     }
     this.#coach = new Coach(stage, { last: heights.last, crowd: true })
-    this.#ears = ears
   }
 
   /** It is all over, and now all of them are talking. */
@@ -167,7 +167,7 @@ export class LiveAct implements Act {
     const { t, channel, stage } = this.#screen
     const late = this.#known === Infinity ? t : this.#known - BEHIND
     for (const m of this.#screen.to(Math.max(t, Math.min(this.#known, Math.max(t + dt, late))))) {
-      this.#ears.hear(m, channel, (seat) => stage.chairs[seat]?.who)
+      this.ears.hear(m, channel, (seat) => stage.chairs[seat]?.who)
       if (this.#check) continue
       this.#coach.see(m, channel)
       if (m.kind === 'lost') this.lost++
@@ -175,11 +175,12 @@ export class LiveAct implements Act {
       if (m.kind === 'cross') this.#cut = `${this.#nameOf(m.seats.at(-1) as number)} cut in on ${this.#nameOf(m.seats[0] as number)}`
       if (m.kind === 'clear' || m.kind === 'waveEnd' || m.kind === 'stop') this.#cut = channel.talkers.length > 1 ? this.#cut : ''
     }
-    if (this.#screen.ended !== null) this.#finale ??= new Finale(stage, this.#ears, this.#screen.ended)
-    this.#finale?.tick(channel)
+    if (this.#screen.ended !== null) this.#finale ??= new Finale(stage, this.#screen.ended, this.#take)
+    this.#finale?.tick(channel.now, this.ears)
     // The teammates let go on purpose, all at the same time: that was the mic check.
     if (this.#check && !this.#warned && this.#take.presses.some(([at, seat, what]) => what === 0 && at <= this.#screen.t && !stage.chairs[seat]?.person)) {
       this.#warned = true
+      stage.checking = 'over'
       stage.tell('One channel. One at a time.', this.#screen.t, 4000)
     }
   }
@@ -197,7 +198,7 @@ export class LiveAct implements Act {
 /** Long enough to read all of it once. */
 const RESULTS_FOR = 4600
 /** Long enough to find the telephone, too. */
-const PHOTO_FOR = 45_000
+export const PHOTO_FOR = 45_000
 
 /** How high they got: the same picture that the five of them are looking at. It comes back after the slow part, for the photo and with their minute on it. */
 export class ResultAct implements Act {
@@ -241,8 +242,7 @@ export class ResultAct implements Act {
 
   draw(ctx: CanvasRenderingContext2D): void {
     this.table.draw(ctx)
-    // On this side of the table there is no key to hold.
-    drawResults(ctx, this.results, Math.min(this.#shown, RESULTS_READY), this.table.t, 0)
+    drawResults(ctx, this.results, this.#shown, this.table.t)
     if (this.#sheet) drawKeepsake(ctx, this.#sheet, SECOND_PAGE + this.#t, this.table.t)
   }
 }

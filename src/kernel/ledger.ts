@@ -20,6 +20,8 @@ export interface LedgerFile<T> {
 }
 
 const STORE = 'records'
+/** ms */
+const PATIENCE = 5000
 
 export class Ledger<T extends Stamped> {
   readonly name: string
@@ -41,13 +43,13 @@ export class Ledger<T extends Stamped> {
     this.#db = db
   }
 
-  static async open<T extends Stamped>(
-    name: string,
-    isRecord: (value: unknown) => value is T,
-    factory: IDBFactory | undefined = globalThis.indexedDB,
-  ): Promise<Ledger<T>> {
-    if (!factory) return new Ledger(name, isRecord, [])
+  /** @param disk where to keep it; null for one that nobody will want to read tomorrow */
+  static async open<T extends Stamped>(name: string, isRecord: (value: unknown) => value is T, disk?: IDBFactory | null): Promise<Ledger<T>> {
+    let factory: IDBFactory | undefined
     try {
+      // In a strict frame it is forbidden even to look at it.
+      factory = (disk === undefined ? globalThis.indexedDB : disk) ?? undefined
+      if (!factory) return new Ledger(name, isRecord, [])
       const db = await openDb(factory, name)
       const raw = await request<unknown[]>(db.transaction(STORE, 'readonly').objectStore(STORE).getAll())
       return new Ledger(name, isRecord, raw.filter(isRecord), factory, db)
@@ -121,7 +123,11 @@ export class Ledger<T extends Stamped> {
 function openDb(factory: IDBFactory, name: string): Promise<IDBDatabase> {
   const open = factory.open(`booth:${name}`, 1)
   open.onupgradeneeded = () => open.result.createObjectStore(STORE, { autoIncrement: true })
-  return request(open)
+  return new Promise((resolve, reject) => {
+    // Some disks do not even say no. Nobody at a booth looks at a black screen for longer than this.
+    const patience = setTimeout(() => reject(new Error('no answer')), PATIENCE)
+    request(open).then(resolve, reject).finally(() => clearTimeout(patience))
+  })
 }
 
 function request<R>(req: IDBRequest<R>): Promise<R> {

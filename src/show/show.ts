@@ -39,6 +39,7 @@ export class Show {
     // A laptop that was asleep must not play an hour in one frame. Whoever was playing has gone home.
     if (now - this.#last > NAP && this.#scene.name !== 'title') {
       this.#booth.ears.silence(now)
+      this.#scene.abandon(now)
       this.#scene = new Title(this.#booth, now)
     }
     const dt = Math.min(0.1, Math.max(0, now - this.#last) / 1000)

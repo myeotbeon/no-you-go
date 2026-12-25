@@ -1,4 +1,4 @@
-import type { Channel, Moment } from '../sim/channel.ts'
+import { AFTER_YOU, type Channel, type Moment } from '../sim/channel.ts'
 import type { Stage, Tone } from '../stage/stage.ts'
 import { printed } from './book.ts'
 
@@ -9,6 +9,9 @@ export interface Occasion {
   crowd?: boolean
 }
 
+/** Nobody has read anything that was up for less than this, ms. */
+const GLANCE = 1200
+
 /** The strip of paper under the table. It explains a thing when it happens, not before, and only once. */
 export class Coach {
   readonly #stage: Stage
@@ -17,6 +20,10 @@ export class Coach {
   readonly #crowd: boolean
   readonly #told = new Set<string>()
   #from = Infinity
+  /** the lesson that is up */
+  #lesson: { text: string; at: number } | null = null
+  /** when somebody last made room for somebody else */
+  #gave = -Infinity
 
   constructor(stage: Stage, { last, crowd = false }: Occasion) {
     this.#stage = stage
@@ -28,6 +35,14 @@ export class Coach {
   #teach(text: string, now: number, ms: number, tone: Tone = 'plain'): void {
     if (this.#told.has(text)) return
     this.#told.add(text)
+    this.#say(text, now, ms, tone)
+    this.#lesson = { text, at: now }
+  }
+
+  /** The strip only holds one thing. A lesson that had to go before anybody could read it was none, and may come again. */
+  #say(text: string, now: number, ms: number, tone: Tone = 'plain'): void {
+    if (this.#lesson && now - this.#lesson.at < GLANCE) this.#told.delete(this.#lesson.text)
+    this.#lesson = null
     this.#stage.tell(text, now, ms, tone)
   }
 
@@ -45,13 +60,15 @@ export class Coach {
         if (m.wave === 8) this.#teach('Last one. Cloud nine!', at, 1800, 'good')
         return
       case 'cross':
-        if (this.#crowd) stage.tell('Two at once? Nobody hears either.', at, 1800, 'bad')
+        if (this.#crowd) this.#say('Two at once? Nobody hears either.', at, 1800, 'bad')
         else if (m.seats.some((seat) => people.includes(seat))) this.#teach('Two at once! One of you: let go.', at, 1700, 'bad')
         return
       case 'afterYou':
-        return stage.tell('“Sorry.” “No, you go.”', at, 1200)
+        return this.#say('“Sorry.” “No, you go.”', at, 1200)
       case 'stop':
-        if (!m.over && people.includes(m.seat)) this.#teach('Hold it until the last word.', at, 2000, 'bad')
+        // Two who make room for each other have both done the right thing, even if the second one was alone by then.
+        if (m.over) this.#gave = at
+        else if (people.includes(m.seat) && at - this.#gave > AFTER_YOU) this.#teach('Hold it until the last word.', at, 2000, 'bad')
         return
       case 'deal':
         if (m.call.urgent) this.#teach('Red cards cannot wait. They go first.', at, 2300, 'bad')
@@ -61,11 +78,11 @@ export class Coach {
         if (at > this.#from + 2600 && !stage.telling(at) && people.some((seat) => channel.hand(seat).length > 0)) this.#teach('Three dots: about to talk. Wait.', at, 2300)
         return
       case 'lost':
-        if (!m.call.urgent && people.includes(m.seat)) this.#teach('Too late! White cards burn too.', at, 2000, 'bad')
+        if (!m.call.urgent && people.includes(m.seat)) this.#teach('Too late! The yellow bar is the clock.', at, 2300, 'bad')
         return
       case 'muted':
         // Once for every time the plug is pulled, not for every press after that.
-        if (!this.#told.has(`muted ${m.until}`)) stage.tell("Hold it, don't mash it.", at, 1500, 'bad')
+        if (!this.#told.has(`muted ${m.until}`)) this.#say("Hold it, don't mash it.", at, 1500, 'bad')
         this.#told.add(`muted ${m.until}`)
         return
       case 'heard':

@@ -63,7 +63,12 @@ export function drawChart(ctx: CanvasRenderingContext2D, minute: Minute, box: Bo
     ctx.restore()
   })
   const line = Math.min(4.5, Math.max(2, row * 0.055))
-  for (const { seat, from, to } of [...voices, ...chord]) {
+  // However often somebody has tapped on the last chord, they were in it. A dozen little bars would only look like noise.
+  const sung = seats.flatMap((_, seat) => {
+    const mine = chord.filter((span) => span.seat === seat)
+    return mine.length > 0 ? [{ seat, from: Math.min(...mine.map(({ from }) => from)), to: Math.max(...mine.map(({ to }) => to)) }] : []
+  })
+  for (const { seat, from, to } of [...voices, ...sung]) {
     const y = top + row * (seat + 0.5)
     const half = row * 0.31
     ctx.beginPath()
@@ -124,16 +129,16 @@ const prints = new WeakMap<Modules, Print>()
 
 /** Only the code: a camera needs four blank modules around it, and those are the caller's paper. */
 export function drawCode(ctx: CanvasRenderingContext2D, code: Modules, x: number, y: number, size: number): void {
-  const side = code.length
+  // Larger than it is going to be, and then made smaller: so all of them are equally wide, and only their edges are soft.
+  const unit = code.length < 80 ? 8 : 4
+  const side = code.length * unit
   const print = prints.get(code) ?? new Print(side, side, true)
   prints.set(code, print)
   const sheet = print.of('', (pen) => {
     pen.fillStyle = PAPER
     pen.fillRect(0, 0, side, side)
     pen.fillStyle = INK
-    code.forEach((row, v) => row.forEach((dark, u) => dark && pen.fillRect(u, v, 1, 1)))
+    code.forEach((row, v) => row.forEach((dark, u) => dark && pen.fillRect(u * unit, v * unit, unit, unit)))
   })
-  ctx.imageSmoothingEnabled = false
   ctx.drawImage(sheet, x, y, size, size)
-  ctx.imageSmoothingEnabled = true
 }

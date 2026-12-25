@@ -8,11 +8,12 @@ import { Book, type Entry, isEntry } from '../src/show/book.ts'
 import { csv, summary } from '../src/show/daybook.ts'
 import { placeOf, Result } from '../src/show/scenes.ts'
 import { Show } from '../src/show/show.ts'
+import type { Moment } from '../src/sim/channel.ts'
 import { newScript } from '../src/sim/script.ts'
 import { Replay } from '../src/sim/take.ts'
 import { NINE } from '../src/sim/waves.ts'
 import { lengths } from '../src/sound/lines.ts'
-import { Stage } from '../src/stage/stage.ts'
+import { type Chair, Stage } from '../src/stage/stage.ts'
 import { Bot, KEYS } from '../tools/bot.ts'
 
 const VOICES = lengths()
@@ -20,10 +21,10 @@ const SPACE = KEYS[0] as Button
 const P = KEYS[2] as Button
 const NOON = new Date(2026, 11, 25, 12).getTime()
 
-async function table(seed = 'table') {
+async function table(seed = 'table', more: Partial<Booth> = {}) {
   let now = 0
   const seeds = rng(seed)
-  const booth: Booth = { stage: new Stage(), ears: DEAF, lengths: VOICES, book: new Book(await Ledger.open('test', isEntry, undefined), () => NOON + now), seed: () => String(seeds.next()) }
+  const booth: Booth = { stage: new Stage(), ears: DEAF, lengths: VOICES, book: new Book(await Ledger.open('test', isEntry, undefined), () => NOON + now), seed: () => String(seeds.next()), ...more }
   const show = new Show(booth, now)
   const run = (ms: number, bots: Bot[] = []): void => {
     for (const end = now + ms; now < end;) {
@@ -40,13 +41,24 @@ async function table(seed = 'table') {
 }
 
 /** One whole session with a visitor on every key. */
-async function session(people: number, seed = 'table') {
-  const t = await table(seed)
+async function session(people: number, seed = 'table', more: Partial<Booth> = {}) {
+  const t = await table(seed, more)
   const bots = KEYS.slice(0, people).map((key, i) => new Bot(key, { lag: 250 + 70 * i, rude: 0.3 }, seed))
   t.run(500)
   bots[0]?.start(t.show, t.now())
   t.until('result', bots)
   return { ...t, bots, entry: t.booth.book.today.at(-1) as Entry }
+}
+
+/** Everything the strip under the table says from now on. */
+const listening = (stage: Stage): string[] => {
+  const told: string[] = []
+  const tell = stage.tell.bind(stage)
+  stage.tell = (text, ...rest) => {
+    told.push(text)
+    tell(text, ...rest)
+  }
+  return told
 }
 
 describe('A visit', () => {
@@ -211,6 +223,60 @@ describe('A visit', () => {
       t.run(1300)
     }
     expect(t.now() - from).toBeLessThan(20_000)
+    // The chart, the advice and the telephone have to call them by the key that they are holding.
+    expect(t.show.scene.live?.take.seats.some((seat) => seat.key === 'Z')).toBe(true)
+  })
+
+  it('counts nine clouds even if the computer goes to sleep during the last chord', async () => {
+    const t = await table('asleep')
+    const bots = KEYS.slice(0, 2).map((key) => new Bot(key, { lag: 260 }))
+    t.run(500)
+    bots[0]?.start(t.show, t.now())
+    while (!t.booth.stage.chorus) t.run(1000 / 60, bots)
+    expect(t.booth.book.today).toHaveLength(0)
+    t.show.tick(t.now() + 60_000)
+    expect(t.show.scene.name).toBe('title')
+    expect(t.booth.book.today.map((e) => e.people)).toEqual([2])
+  })
+
+  it('lets a shy visitor join in on the last chord, although a teammate has their chair by now', async () => {
+    let answered = 0
+    // They play along at first, and then they only watch. When exactly they stop decides whether the ninth cloud still finds them in their chair.
+    for (let quits = 34_000; quits < 66_000; quits += 1000) {
+      const t = await table('shy')
+      const bot = new Bot(SPACE, { lag: 260 })
+      t.run(500)
+      bot.start(t.show, t.now())
+      t.until('play', [bot])
+      while (!t.booth.stage.chorus && t.show.scene.name === 'play') {
+        if (t.now() > quits) t.show.release(SPACE.id, t.now())
+        t.run(1000 / 60, t.now() > quits ? [] : [bot])
+      }
+      const { channel } = t.show.scene
+      if (t.show.scene.name !== 'play' || !channel.standingIn(2)) continue
+      const { height } = channel
+      t.run(900)
+      t.show.press(answered++ % 2 === 0 ? SPACE : P, t.now())
+      t.run(6000)
+      expect(t.show.scene.name).toBe('result')
+      expect((t.booth.book.today.at(-1) as Entry).height).toBe(height)
+    }
+    expect(answered).toBeGreaterThan(1)
+  })
+
+  it('asks for the next key when they have had time to find a telephone, or at once if the code hangs somewhere else as well', async () => {
+    const asked = async (more: Partial<Booth>): Promise<number> => {
+      const pops: number[] = []
+      const { run, now } = await session(1, 'invited', { ...more, ears: { ...DEAF, cue: (cue, at) => void (cue === 'pop' && pops.push(at)) } })
+      const from = now()
+      run(12_000)
+      return (pops.at(-1) as number) - from
+    }
+    const home = 'https://somewhere.example/'
+    const [alone, wall, nothing] = await Promise.all([asked({ home }), asked({ home, wall: true }), asked({})]) as [number, number, number]
+    expect(wall).toBeLessThan(4500)
+    expect(nothing).toBeLessThan(4500)
+    expect(alone).toBeGreaterThan(10_000)
   })
 
   it('keeps the teammate that the advice was about', async () => {
@@ -230,15 +296,58 @@ describe('A visit', () => {
 })
 
 describe('The strip under the table', () => {
-  const listening = (stage: Stage): string[] => {
-    const told: string[] = []
-    const tell = stage.tell.bind(stage)
-    stage.tell = (text, ...rest) => {
-      told.push(text)
-      tell(text, ...rest)
-    }
-    return told
+  /** A coach, and a channel on which nothing happens unless the test says so. */
+  async function lesson(people: number) {
+    const { Coach } = await import('../src/show/coach.ts')
+    const { Channel } = await import('../src/sim/channel.ts')
+    const stage = new Stage()
+    const seats = (['dash', 'um', 'tank', 'lag', 'hush'] as const).map((who, seat) => ({ who, person: seat < people }))
+    seats.forEach((chair, seat) => stage.sit(seat, { ...chair, key: 'K' }))
+    const channel = new Channel(seats, [], newScript(VOICES), 'coach')
+    const told = listening(stage)
+    const coach = new Coach(stage, { last: 0 })
+    const call = { id: 1, seat: 0, line: 'x', ms: 900, urgent: false, wave: 0, dealtAt: 0, dueAt: 9000 }
+    return { told, see: (m: Partial<Moment> & Pick<Moment, 'kind'>) => coach.see({ call, seat: 0, ...m } as Moment, channel) }
   }
+
+  it('says a thing again if it was gone before anybody could have read it, and otherwise only once', async () => {
+    const red = { id: 2, seat: 3, line: 'y', ms: 900, urgent: true, wave: 0, dealtAt: 0, dueAt: 9000 }
+    const { told, see } = await lesson(2)
+    see({ kind: 'deal', at: 3000, call: red })
+    see({ kind: 'afterYou', at: 3400 } as Partial<Moment> & Pick<Moment, 'kind'>)
+    see({ kind: 'deal', at: 9000, call: red })
+    see({ kind: 'afterYou', at: 12_000 } as Partial<Moment> & Pick<Moment, 'kind'>)
+    see({ kind: 'deal', at: 15_000, call: red })
+    expect(told.filter((text) => text.startsWith('Red cards'))).toHaveLength(2)
+  })
+
+  it('has nothing to say against somebody who has just made room', async () => {
+    const { told, see } = await lesson(2)
+    // Both let go. The second one was alone on the channel by then, and it looks as if they had stopped in the middle.
+    see({ kind: 'stop', at: 5000, seat: 1, over: true } as Partial<Moment> & Pick<Moment, 'kind'>)
+    see({ kind: 'stop', at: 5060, seat: 0, over: false } as Partial<Moment> & Pick<Moment, 'kind'>)
+    expect(told).toEqual([])
+    see({ kind: 'stop', at: 8000, seat: 0, over: false } as Partial<Moment> & Pick<Moment, 'kind'>)
+    expect(told).toEqual(['Hold it until the last word.'])
+  })
+
+  it('has seen the friend for whom there is no chair, and the fifth of five', async () => {
+    const t = await table('sixth')
+    const told = listening(t.booth.stage)
+    const bots = KEYS.slice(0, 5).map((key, i) => new Bot(key, { lag: 200 + 40 * i }))
+    t.run(500)
+    bots[0]?.start(t.show, t.now())
+    t.until('play', bots)
+    expect(told).toContain('All five of you!')
+    expect(told.some((text) => text.startsWith('5 of you'))).toBe(false)
+    for (let i = 0; i < 30 && !told.includes('Somebody new? You are next!'); i++) {
+      t.show.press({ id: 'key:KeyZ', label: 'Z', x: 0.1 }, t.now())
+      t.run(120, bots)
+      t.show.release('key:KeyZ', t.now())
+      t.run(400, bots)
+    }
+    expect(told).toContain('Somebody new? You are next!')
+  })
 
   it('does not tell somebody to let go who has just been told to hold', async () => {
     const { booth, show, run, until, now } = await table('mashing')
@@ -443,13 +552,13 @@ describe('The second screen', () => {
   })
 
   /** A stage, a wall, and what has been on the wall so far. */
-  async function hall(seed: string, people: number) {
+  async function hall(seed: string, people: number, more: Partial<Booth> = {}) {
     const { Lookout, LINK } = await import('../src/wall/sight.ts')
     const { WallLink } = await import('../src/kernel/link.ts')
     const { LiveAct, ReplayAct, ResultAct } = await import('../src/wall/acts.ts')
     const { Wall } = await import('../src/wall/wall.ts')
     const open = wires()
-    const t = await table(seed)
+    const t = await table(seed, more)
     const scope = new Scope('both')
     const lookout = new Lookout(scope, t.booth.book, t.show.scene, t.booth.stage.chairs, t.now, undefined, open)
     const wall = new Wall(VOICES, new Book(await Ledger.open('nobody', isEntry, undefined)), rng(seed))
@@ -469,8 +578,48 @@ describe('The second screen', () => {
     run(500)
     bots[0]?.start(t.show, t.now())
     while (t.show.scene.name !== 'result') run(1000 / 60)
-    return { ...t, bots, seen, run, close: () => scope.close() }
+    return { ...t, bots, seen, run, wall, close: () => scope.close() }
   }
+
+  it('keeps the code of the last squad up while the next one plays', async () => {
+    const { bots, booth, show, run, now, wall, close } = await hall('queue', 3, { home: 'https://somewhere.example/' })
+    const { name } = booth.book.today[0] as Entry
+    // First everybody wants to see the board.
+    run(4250)
+    expect(wall.leaving).toBeNull()
+    for (const bot of bots) show.press(bot.button, now())
+    run(4000)
+    expect(show.scene.name).not.toBe('result')
+    expect(wall.leaving?.name).toBe(name)
+    expect(wall.leaving?.code.length).toBeGreaterThan(20)
+    run(38_000)
+    expect(show.scene.name).toBe('play')
+    expect(wall.leaving?.name).toBe(name)
+    run(8000)
+    expect(wall.leaving).toBeNull()
+    close()
+  })
+
+  it('hears of a new key on an old chair', async () => {
+    const { LiveAct } = await import('../src/wall/acts.ts')
+    const { bots, booth, show, run, now, wall, close } = await hall('swap', 3)
+    run(4250)
+    for (const bot of bots) show.press(bot.button, now())
+    while (show.scene.name !== 'play') run(100)
+    run(16_000)
+    const { live } = show.scene
+    if (!live || !(wall.act instanceof LiveAct)) throw new Error('nobody is playing')
+    const seat = booth.stage.chairs.findIndex((chair) => chair?.person)
+    booth.stage.sit(seat, { ...(booth.stage.chairs[seat] as Chair), key: 'NEW' })
+    ;(live.take.seats[seat] as Chair).key = 'NEW'
+    run(200)
+    const { act } = wall
+    if (!(act instanceof LiveAct)) throw new Error('the wall has lost them')
+    expect(act.table.stage.chairs[seat]?.key).toBe('NEW')
+    expect(Math.abs(act.table.t - (now() - live.from))).toBeLessThan(400)
+    expect(act.note).toBe(`${show.scene.channel.height.toFixed(1)} of nine clouds`)
+    close()
+  })
 
   it('shows the height, then the worst moment to its end, and only then whoever plays next', async () => {
     const { bots, show, seen, run, now, close } = await hall('show me', 3)

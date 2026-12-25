@@ -1,12 +1,23 @@
 import { drawLeaf, drawSorry, type Leaf, leafFor, momentAt, within } from '../home/leaf.ts'
-import { minuteOf } from '../home/number.ts'
+import { DIGITS, minuteOf } from '../home/number.ts'
 import { Rerun } from '../home/rerun.ts'
 import type { Scope } from '../kernel/scope.ts'
 import { BUILD } from '../show/scenes.ts'
 import { lengths } from '../sound/lines.ts'
 import { Speaker } from '../sound/speaker.ts'
 import { WALLPAPER } from '../wall/page.ts'
+import { openAudio } from './audio.ts'
 import { Glass } from './glass.ts'
+
+/** Keeps the screen on, and lets go of it as soon as there is nothing left to see: it is somebody else's battery. */
+function lamp(): (on: boolean) => void {
+  let lock: Promise<WakeLockSentinel | null> | null = null
+  return (on) => {
+    if (on === (lock !== null)) return
+    void lock?.then((held) => held?.release())
+    lock = on ? (navigator.wakeLock?.request('screen').catch(() => null) ?? Promise.resolve(null)) : null
+  }
+}
 
 /** What somebody sees who has pointed their telephone at the code. Nothing is loaded for it, and nothing is sent. */
 export async function openHome(app: Scope, digits: string): Promise<void> {
@@ -17,11 +28,9 @@ export async function openHome(app: Scope, digits: string): Promise<void> {
   })
   glass.surround(WALLPAPER, WALLPAPER)
   glass.canvas.style.cursor = 'pointer'
-  const play = (): void => {
-    history.replaceState(null, '', location.pathname + location.search)
-    location.reload()
-  }
-  const found = minuteOf(BigInt(digits))
+  // Another address, so that the way back leads to their minute again.
+  const play = (): void => void (location.hash = '')
+  const found = digits.length > DIGITS ? null : minuteOf(BigInt(digits))
   if (!found || found.build !== BUILD.slice(0, 4)) {
     const sorry = found ? 'The rules have changed since you played. Your minute would not come out the same.' : 'Some of the link is missing.'
     app.listen<PointerEvent>(glass.canvas, 'pointerup', (e) => {
@@ -30,10 +39,7 @@ export async function openHome(app: Scope, digits: string): Promise<void> {
     return void app.frame((now) => drawSorry(glass.pen, leaf, sorry, now))
   }
 
-  // Whoever has tapped to hear it wants to hear it, even if their telephone is not supposed to ring.
-  const { audioSession } = navigator as { audioSession?: { type: string } }
-  if (audioSession) audioSession.type = 'playback'
-  const audio = new AudioContext({ latencyHint: 'interactive' })
+  const audio = openAudio()
   /** seconds of audio time at the beginning of the minute */
   let zero = 0
   const speaker = new Speaker(audio, (at) => zero + at / 1000)
@@ -42,7 +48,9 @@ export async function openHome(app: Scope, digits: string): Promise<void> {
   document.title = `${rerun.name}: No, you go.`
   const sync = (): void => void (zero = audio.currentTime + 0.05 - rerun.t / 1000)
 
+  /** Is there a finger on the chart, and which moment has it asked for? However often it reports, one look per picture is enough. */
   let winding = false
+  let wanted: number | null = null
   const wind = (t: number): void => {
     rerun.wind(t)
     sync()
@@ -53,10 +61,10 @@ export async function openHome(app: Scope, digits: string): Promise<void> {
     if (!within(leaf.chart, x, y)) return
     winding = true
     glass.canvas.setPointerCapture(e.pointerId)
-    wind(momentAt(leaf, rerun, x))
+    wanted = momentAt(leaf, rerun, x)
   })
   app.listen<PointerEvent>(glass.canvas, 'pointermove', (e) => {
-    if (winding) wind(momentAt(leaf, rerun, glass.under(e)[0]))
+    if (winding) wanted = momentAt(leaf, rerun, glass.under(e)[0])
   })
   app.listen(glass.canvas, 'pointercancel', () => (winding = false))
   app.listen<PointerEvent>(glass.canvas, 'pointerup', (e) => {
@@ -83,13 +91,17 @@ export async function openHome(app: Scope, digits: string): Promise<void> {
     speaker.silence(rerun.t)
   })
 
+  const light = lamp()
   let last = 0
   app.frame((now) => {
     const dt = Math.min(100, now - (last || now))
     last = now
+    if (wanted !== null) wind(wanted)
+    wanted = null
     if (!winding) rerun.tick(dt)
     if (Math.abs(audio.currentTime + 0.05 - rerun.t / 1000 - zero) > 0.08) sync()
-    drawLeaf(glass.pen, leaf, rerun, digits.length, rerun.over ? 'again' : speaker.awake ? '' : 'hear', now)
+    light(speaker.awake && rerun.going && !rerun.over)
+    drawLeaf(glass.pen, leaf, rerun, digits.length, rerun.over ? 'again' : !speaker.awake ? 'hear' : rerun.going ? '' : 'go', now)
     speaker.tend()
   })
 }

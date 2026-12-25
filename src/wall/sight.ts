@@ -92,7 +92,7 @@ export function look(book: Book, scene: Scene, now: number, chairs: readonly (Ch
     unheard: today.reduce((sum, e) => sum + e.unheard, 0),
     lost: today.slice(-6).flatMap((e) => e.lost).filter(({ line }, i, all) => all.findIndex((other) => other.line === line) === i),
     highlights: [...(newest ? highlight(newest) : []), ...longest.slice(0, 5)],
-    live: live && { name: squadName(rng(`${live.take.seed}/name`)), take: live.take, t: Math.round(now) - live.from, check: live.check, table: tableOf(live.people) },
+    live: live && { name: squadName(rng(`${live.take.seed}/name`)), take: live.take, t: Math.floor(now) - live.from, check: live.check, table: tableOf(live.people) },
     results: scene instanceof Result ? scene.results : null,
     keepsake: scene instanceof Result ? scene.keepsake : null,
     chairs,
@@ -104,6 +104,8 @@ export class Lookout {
   readonly #link: StageLink<Sight, Beat, Stray>
   #scene: Scene
   #sent = 0
+  /** what was printed on their keys the last time */
+  #keys: string | null = null
 
   constructor(scope: Scope, book: Book, scene: Scene, chairs: readonly (Chair | null)[], now: () => number, seen?: (stray?: Stray) => void, open?: OpenChannel) {
     this.#scene = scene
@@ -122,12 +124,18 @@ export class Lookout {
   watch(scene: Scene, now: number): void {
     if (scene !== this.#scene) {
       this.#scene = scene
+      this.#keys = null
       this.#link.publish()
       return
     }
     if (!scene.live) return
     const { take, from } = scene.live
-    this.#link.emit([Math.round(now) - from, take.presses.slice(this.#sent)])
+    const keys = take.seats.map(({ key }) => key).join(' ')
+    const before = this.#keys
+    this.#keys = keys
+    // Somebody new has taken over a chair, with a key of their own. That is worth telling the whole story again.
+    if (before !== null && before !== keys) return this.#link.publish()
+    this.#link.emit([Math.floor(now) - from, take.presses.slice(this.#sent)])
     this.#sent = take.presses.length
   }
 }

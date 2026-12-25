@@ -4,14 +4,16 @@ import { type Book, type Table, tableOf } from '../show/book.ts'
 import { Print } from '../stage/cel.ts'
 import { boil } from '../stage/ink.ts'
 import { drawAside } from '../stage/results.ts'
-import { type Act, IdleAct, type Lengths, LiveAct, ReplayAct, ResultAct } from './acts.ts'
-import { caption, drawFrame, drawPage, RULES, SCREEN } from './page.ts'
+import { type Act, IdleAct, type Lengths, LiveAct, PHOTO_FOR, ReplayAct, ResultAct } from './acts.ts'
+import { caption, drawFrame, drawPage, RULES, SCREEN, type Souvenir } from './page.ts'
 import type { Beat, Highlight, Sight } from './sight.ts'
 
 const NOTHING: Sight = { scene: 'title', boards: [[], [], []], lasts: [null, null, null], newest: null, squads: 0, people: 0, unheard: 0, lost: [], highlights: [], live: null, results: null, keepsake: null, chairs: [] }
 const PAPERS_FOR = 7000
 const BOARD_FOR = 9000
 const IDLE_FOR = 9000
+/** First everybody wants to know where they are on the board. */
+const SOUVENIR_AFTER = 6000
 
 /**
  * The second screen: for everybody who cannot see past the backs of the five who are playing.
@@ -27,6 +29,8 @@ export class Wall implements WallHandlers<Sight, Beat> {
   #waiting: LiveAct | null = null
   /** the last squad, and the table they were sitting at */
   #table: ResultAct['table'] | null = null
+  /** What the last squad can take home. With a queue behind them the stage has forgotten them in no time, so it hangs here. */
+  #souvenir: (Souvenir & { from: number; until: number }) | null = null
   /** squads whose moment has been shown to them */
   #shown = 0
   #turn = 0
@@ -65,6 +69,11 @@ export class Wall implements WallHandlers<Sight, Beat> {
       this.#board = board
       this.#boardAt = this.#now
     }
+    const code = sight.keepsake?.code
+    if (code && sight.newest && sight.newest.at !== before.newest?.at) {
+      const from = this.#now + SOUVENIR_AFTER
+      this.#souvenir = { name: sight.newest.name, code, from, until: from + PHOTO_FOR }
+    }
     this.#waiting = null
     if (sight.live) {
       const { table } = sight.live
@@ -93,7 +102,7 @@ export class Wall implements WallHandlers<Sight, Beat> {
 
   /** @param now what is on; if it is the right thing already, it stays */
   #idle(now?: Act): IdleAct {
-    const title = this.#sight.scene === 'join' || this.#sight.scene === 'check' ? 'Somebody has sat down' : 'The table is free'
+    const title = this.#sight.scene === 'join' ? 'Room for more. One key each!' : this.#sight.scene === 'check' ? 'Somebody has sat down' : 'The table is free'
     return now instanceof IdleAct && now.title === title ? now : new IdleAct(title, this.#book, () => String(this.#rng.next()), this.#lengths, IDLE_FOR)
   }
 
@@ -159,6 +168,12 @@ export class Wall implements WallHandlers<Sight, Beat> {
     if (!this.#stage) drawAside(ctx, 'waiting for the stage window', '#75674c')
   }
 
+  /** As long as they may still be standing here, looking for their telephone. */
+  get leaving(): Souvenir | null {
+    const s = this.#souvenir
+    return s && this.#now > s.from && (this.#now < s.until || (this.#act instanceof ResultAct && this.#act.photo !== null)) ? s : null
+  }
+
   /** The page is only printed again when something on it has changed. */
   #sheet(take: number): OffscreenCanvas {
     const { lost, unheard } = this.#sight
@@ -166,14 +181,14 @@ export class Wall implements WallHandlers<Sight, Beat> {
     // Once it is over, the stage has added them up itself.
     const count = unheard + (live?.lost ?? 0)
     // Up to the very last moment that is the rule.
-    const rule = live ? (live.together ? 'All of them at once. On purpose!' : RULES[2]) : ''
+    const { leaving } = this
+    const rule = live?.together ? 'All of them at once. On purpose!' : live || leaving ? RULES[2] : ''
     const last = this.#sight.lasts[this.#board]
     // Hardly anybody beats the best of the day. Every other squad beats the one before it.
     const chase = this.#act instanceof IdleAct && this.#now - this.#boardAt > BOARD_FOR / 2 && last !== null && last.at !== this.#sight.boards[this.#board][0]?.at
     const from = lost.length > 0 ? this.#papers % lost.length : 0
     const papers = lost.length > 0 ? Array.from({ length: Math.min(3, lost.length) }, (_, i) => lost[(from + i) % lost.length] as Sight['lost'][number]) : []
-    const code = this.#act instanceof ResultAct ? (this.#act.photo?.code ?? null) : null
-    const print = `${this.#sight.newest?.at} ${this.#sight.boards.map((rows) => rows[0]?.at)} ${this.#board} ${chase} ${rule} ${count} ${from} ${code !== null}`
-    return (this.#sheets[take] as Print).of(print, (pen) => drawPage(pen, this.#sight, this.#board, chase, { count, papers: papers.map(({ who, line }) => ({ text: line, sign: who.toUpperCase() })), rule }, code, take))
+    const print = `${this.#sight.newest?.at} ${this.#sight.boards.map((rows) => rows[0]?.at)} ${this.#board} ${chase} ${rule} ${count} ${from} ${leaving?.name}`
+    return (this.#sheets[take] as Print).of(print, (pen) => drawPage(pen, this.#sight, this.#board, chase, { count, papers: papers.map(({ who, line }) => ({ text: line, sign: who.toUpperCase() })), rule }, leaving, take))
   }
 }

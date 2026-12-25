@@ -4,7 +4,7 @@ import { castFour, type Name, NAMES } from '../sim/cast.ts'
 import { Channel, type Moment, type Script, type Seat, type Sitting } from '../sim/channel.ts'
 import { advice, lesson, type Report, Reporter, squadName, verdicts } from '../sim/report.ts'
 import { hello, newScript, textOf } from '../sim/script.ts'
-import { type Press, type Take, withoutYou } from '../sim/take.ts'
+import { type Press, type Take, type Taken, withoutYou } from '../sim/take.ts'
 import { NINE } from '../sim/waves.ts'
 import { drawInvite, drawResults, pose, type Results, RESULTS_READY, RESULTS_STAY } from '../stage/results.ts'
 import type { Chair } from '../stage/stage.ts'
@@ -58,6 +58,8 @@ abstract class OnAir implements Scene {
 
   draw(_: CanvasRenderingContext2D, __: number): void {}
 
+  abandon(_: number): void {}
+
   /** Every scene builds the next one itself. Voices do not carry over. */
   protected leave(at: number, next: () => Scene): void {
     if (this.#next) return
@@ -88,7 +90,7 @@ export class Title extends OnAir {
     this.#from = now
     stage.clear()
     stage.hush()
-    stage.checking = false
+    stage.checking = null
     booth.ears.volume(ASIDE, now)
     stage.room = 0
     stage.height = 0
@@ -194,7 +196,7 @@ export class Demo extends OnAir {
 
   /** Without this it looks as if somebody else is already playing. */
   override draw(ctx: CanvasRenderingContext2D, now: number): void {
-    drawInvite(ctx, 'No, You Go. Hold any key to play.', now, 0)
+    drawInvite(ctx, this.booth.stage.touch ? 'No, You Go. Hold a finger here to play.' : 'No, You Go. Hold any key to play.', now, 0)
   }
 }
 
@@ -268,7 +270,7 @@ export class Join extends OnAir {
       if (seat === null) return
       this.#claim(button, seat, at)
       this.#until = Math.max(this.#until, at + 3200)
-      this.booth.stage.tell(`${this.#owners.size} of you. Anybody else?`, at, 3000)
+      this.booth.stage.tell(this.#owners.size === EVERY_SEAT.length ? 'All five of you!' : `${this.#owners.size} of you. Anybody else?`, at, 3000)
     }
     this.#held.add(button.id)
     this.channel.down((this.#owners.get(button.id) as { seat: Seat }).seat, at)
@@ -319,7 +321,7 @@ export class Check extends OnAir {
     this.#from = Math.round(now)
     const { stage } = booth
     stage.clear()
-    stage.checking = true
+    stage.checking = 'now'
     // The teammates have keys as well, this once. Somebody has to tell them when.
     this.#take = { seed: booth.seed(), seats: everybody(stage.chairs, 'um'), presses: [] }
     this.channel = new Channel(this.#take.seats, [], hello(booth.lengths), this.#take.seed, this.#from)
@@ -366,10 +368,11 @@ export class Check extends OnAir {
     if (this.#over === Infinity && now > this.#loudAt + 1500) {
       this.#over = now
       for (const seat of EVERY_SEAT) this.#key(seat, 0, now)
-      stage.tell('One channel. One at a time.', now, 1700)
+      stage.checking = 'over'
+      stage.tell('Let go! Now one at a time.', now, 1800)
     }
     this.air(now)
-    if (now > this.#over + 1700) this.leave(now, () => new Play(this.booth, this.#owners, this.#held, this.#here, now))
+    if (now > this.#over + 1800) this.leave(now, () => new Play(this.booth, this.#owners, this.#held, this.#here, now))
   }
 }
 
@@ -419,7 +422,7 @@ export class Play extends OnAir {
     stage.hush()
     stage.height = null
     stage.cards = stage.altimeter = true
-    stage.checking = false
+    stage.checking = null
     // A key that somebody brushed against while sitting down is not a friend. A teammate keeps the chair warm until it is pressed again.
     if (here.size > 0) for (const seat of this.#idle.keys()) if (!here.has(seat)) this.#leave(seat, now)
     const table = tableOf(this.#people)
@@ -461,6 +464,8 @@ export class Play extends OnAir {
     const [seat] = longest
     this.#guests.set(id, seat)
     stage.sit(seat, { ...(stage.chairs[seat] as Chair), key: label })
+    // Whatever is said about this chair afterwards, on paper or on a telephone, is said to them.
+    ;(this.#take.seats[seat] as Taken).key = label
     return seat
   }
 
@@ -474,9 +479,14 @@ export class Play extends OnAir {
     // They have all gone, and here is somebody new. The key may well be the same one: most people start with Space.
     // Silence alone does not prove it, though: two shy people can be quiet for half a minute.
     const gone = [...this.#idle].every(([seat, idle]) => this.channel.standingIn(seat) || (known === undefined && idle > FREE_AFTER))
-    if (gone) return this.leave(at, () => new Join(this.booth, button, at))
+    // But if everybody has just been asked to join in on the last chord, a key is only the answer.
+    if (gone && !this.#finale) return this.leave(at, () => new Join(this.booth, button, at))
     const seat = known ?? this.#welcome(button)
-    if (seat === undefined) return
+    if (seat === undefined) {
+      // A friend who has only just turned up. All they need to know is that somebody has seen them.
+      if (!this.booth.stage.telling(at)) this.booth.stage.tell('Somebody new? You are next!', at, 1800)
+      return
+    }
     const fingers = this.#down.get(seat) ?? new Set()
     this.#down.set(seat, fingers.add(id))
     this.#idle.set(seat, 0)
@@ -495,12 +505,21 @@ export class Play extends OnAir {
     this.channel.up(seat, at)
   }
 
+  #result(now: number): Result {
+    return new Result(this.booth, this.#take, this.#people, this.#reporter.close(this.channel.height), now)
+  }
+
+  /** Nine clouds are nine clouds, even if the computer has gone to sleep during the last chord. */
+  override abandon(now: number): void {
+    if (this.#finale) this.#result(now)
+  }
+
   tick(now: number): void {
     const { stage, ears } = this.booth
     if (this.#finale) {
       this.channel.advance(now)
-      this.#finale.tick(this.channel)
-      if (this.#finale.over) this.leave(now, () => new Result(this.booth, this.#take, this.#people, this.#reporter.close(this.channel.height), now))
+      this.#finale.tick(this.channel.now, ears)
+      if (this.#finale.over) this.leave(now, () => this.#result(now))
       return
     }
     for (const m of this.air(now)) {
@@ -508,7 +527,7 @@ export class Play extends OnAir {
       this.#coach.see(m, this.channel)
       if (m.kind !== 'end') continue
       this.#squad = this.#people
-      this.#finale = new Finale(stage, ears, m.at)
+      this.#finale = new Finale(stage, m.at, this.#take, this.#from)
     }
     const spent = now - this.#last
     this.#last = now
@@ -561,6 +580,8 @@ export class Result extends OnAir {
   /** the keys of those this is about */
   readonly #keys: ReadonlySet<string | undefined>
   readonly #stays: Seat | null
+  /** ms from here on it asks for the next key. It takes one before that, too: whoever is in a hurry knows what to do */
+  readonly #asks: number
 
   constructor(booth: Booth, take: Take, people: number, report: Report, now: number) {
     super(booth)
@@ -596,11 +617,13 @@ export class Result extends OnAir {
       verdicts: verdicts(report, take.seats),
     }
     this.keepsake = keep(take, BUILD, booth.lengths, booth.home)
+    // The next squad takes this one's code down. If it does not hang anywhere else, it stays up long enough to find a telephone.
+    this.#asks = this.keepsake.code && !booth.wall ? SECOND_PAGE + 2400 : RESULTS_READY
     stage.hush()
     pose(stage, this.results, 0, now)
     this.channel = new Channel(everybody(stage.chairs, 'um'), [], hello(booth.lengths), take.seed, now)
     const nine = report.height > 8.999
-    this.#cues = [[350, 'count'], ...papers.map((_, i): [number, Cue] => [1350 + i * 420, 'paper']), [1750, nine ? 'nine' : rank === 1 ? 'first' : 'stamp'], [3300, 'pop'], [RESULTS_READY, 'pop'], [SECOND_PAGE, 'paper']]
+    this.#cues = [[350, 'count'], ...papers.map((_, i): [number, Cue] => [1350 + i * 420, 'paper']), [1750, nine ? 'nine' : rank === 1 ? 'first' : 'stamp'], [3300, 'pop'], ...([[this.#asks, 'pop'], [SECOND_PAGE, 'paper']] as [number, Cue][]).sort(([a], [b]) => a - b)]
   }
 
   override press(button: Button, at: number): void {
@@ -629,7 +652,9 @@ export class Result extends OnAir {
 
   override draw(ctx: CanvasRenderingContext2D, now: number): void {
     const [first] = this.#held.values()
-    drawResults(ctx, this.results, now - this.#from, now, first ? Math.min(1, Math.max(0, (now - first.at) / 450)) : 0)
+    const again = first ? Math.min(1, Math.max(0, (now - first.at) / 450)) : 0
+    drawResults(ctx, this.results, now - this.#from, now)
+    if (now > this.#from + this.#asks || again > 0) drawInvite(ctx, 'Hold a key to go again', now, again)
     drawKeepsake(ctx, this.keepsake, now - this.#from, now)
   }
 }

@@ -99,7 +99,7 @@ interface Job {
 
 const BETWEEN_WAVES = 950
 /** Two people who let go this close together have both said "no, you go". */
-const AFTER_YOU = 320
+export const AFTER_YOU = 320
 /** A press this short is a blip. This many of them in a row and somebody pulls the plug, for twice as long every time. */
 const BLIP = 400
 const BLIPS = 4
@@ -207,15 +207,15 @@ export class Channel {
     return this.#now < (this.#mutedUntil[seat] ?? 0)
   }
 
-  /** Since when this person has had their key down, or null if they have not. */
-  heldSince(seat: Seat): number | null {
-    return this.#held[seat] ?? null
-  }
-
   /** How long this person has had their key down, ms; 0 if they have not. */
   holding(seat: Seat): number {
-    const since = this.heldSince(seat)
+    const since = this.#held[seat] ?? null
     return since === null ? 0 : Math.max(1, this.#now - since)
+  }
+
+  /** A key that is down and has not said anything yet. The next thing there is to say comes out of it, if it is quiet by then. */
+  waiting(seat: Seat): boolean {
+    return this.#eager[seat] === true
   }
 
   /** 0 to 1: how much of the sentence has come across. */
@@ -457,7 +457,10 @@ export class Channel {
     this.#say({ at: this.#now, kind: 'deal', call })
     this.#at(call.dueAt, { do: 'due', call })
     if (!this.#auto[call.seat]) {
-      if (this.#eager[call.seat]) this.#start(call.seat)
+      if (!this.#eager[call.seat]) return
+      // A key that is down already says it. But it never cuts in on anybody, because nobody has decided to do that: then it takes another press.
+      if (this.#quiet) this.#start(call.seat)
+      else if (!this.muted(call.seat)) this.#eager[call.seat] = false
       return
     }
     const sitting = this.seats[call.seat] as Sitting

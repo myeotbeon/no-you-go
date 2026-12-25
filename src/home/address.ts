@@ -8,7 +8,7 @@ export function addressOf(typed: string): string | null {
   if (text === '') return ''
   const full = /^[a-z]+:/i.test(text) ? text : `https://${text}`
   if (!URL.canParse(full)) return null
-  const { protocol, hostname, origin, pathname } = new URL(full)
+  const { protocol, hostname, origin, pathname, search } = new URL(full)
   // What comes after the # is the minute, and it is ours.
-  return protocol === 'https:' && hostname.includes('.') ? origin + pathname : null
+  return protocol === 'https:' && hostname.includes('.') ? origin + pathname + search : null
 }

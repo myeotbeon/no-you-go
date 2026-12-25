@@ -1,5 +1,6 @@
 import { Ledger } from '../kernel/ledger.ts'
 import { Meter } from '../kernel/meter.ts'
+import { dice } from '../kernel/rng.ts'
 import type { Scope } from '../kernel/scope.ts'
 import type { Booth } from '../show/booth.ts'
 import { Book, isEntry } from '../show/book.ts'
@@ -9,8 +10,10 @@ import { Speaker } from '../sound/speaker.ts'
 import { drawAside, drawInvite } from '../stage/results.ts'
 import { Stage } from '../stage/stage.ts'
 import { Lookout } from '../wall/sight.ts'
+import { openAudio } from './audio.ts'
 import { type Hands, listenToFingers, listenToKeys, watchPads } from './buttons.ts'
-import { Glass, stayAwake, staysFull } from './glass.ts'
+import { recall, remember } from './drawer.ts'
+import { askToTurn, Glass, stayAwake, staysFull } from './glass.ts'
 import { Staff } from './staff.ts'
 
 declare const __HOME__: string
@@ -18,21 +21,22 @@ const VOLUME = 'no-you-go volume'
 const WIPED = 'no-you-go new board'
 const HOME = 'no-you-go home'
 /** Where a visitor can open this same file later: where the staff say, where it came from, or where it was built for. */
-const homeNow = (): string => localStorage.getItem(HOME) ?? (location.protocol === 'https:' ? location.origin + location.pathname : __HOME__)
+const homeNow = (): string => recall(HOME) || (location.protocol === 'https:' ? location.href.split('#')[0] as string : __HOME__)
 
 /** The window people play in. */
 export async function openStage(app: Scope): Promise<void> {
   const glass = await Glass.open(app)
-  const audio = new AudioContext({ latencyHint: 'interactive' })
+  const audio = openAudio()
   /** The sound card has its own clock, and the two drift apart. Seconds of audio time at millisecond zero of the page. */
   let zero = audio.currentTime - performance.now() / 1000
   const speaker = new Speaker(audio, (at) => zero + at / 1000)
-  speaker.master = Number(localStorage.getItem(VOLUME) ?? 1)
+  speaker.master = Number(recall(VOLUME) || 1)
   // A browser keeps a page quiet until somebody touches it, and a sound card can go to sleep in the middle of the day.
   // The next key wakes it up. Nothing is saved up in the meantime: nobody wants to hear all of that at once.
   speaker.awake = audio.state === 'running'
   let askedAt = -Infinity
-  for (const kind of ['keydown', 'pointerdown'] as const) {
+  // Some browsers only take a finger for a touch when it is lifted again.
+  for (const kind of ['keydown', 'pointerdown', 'pointerup', 'click'] as const) {
     app.listen(window, kind, () => {
       if (audio.state === 'running') return
       askedAt = performance.now()
@@ -45,13 +49,17 @@ export async function openStage(app: Scope): Promise<void> {
     stage: new Stage(),
     ears: speaker,
     lengths: lengths(),
-    book: new Book(await Ledger.open('squads', isEntry), Date.now, { read: () => Number(localStorage.getItem(WIPED) ?? 0), write: (at) => localStorage.setItem(WIPED, String(at)) }),
-    // Forty-eight bits: no two squads will ever share a minute, and it still fits into a code that a telephone can read.
-    seed: () => crypto.randomUUID().slice(-12),
+    book: new Book(await Ledger.open('squads', isEntry), Date.now, { read: () => Number(recall(WIPED)), write: (at) => remember(WIPED, String(at)) }),
+    seed: dice,
     get home() {
       return homeNow() || undefined
     },
+    get wall() {
+      return performance.now() - wallAt < 3000
+    },
   }
+  booth.stage.touch = matchMedia('(pointer: coarse)').matches
+  askToTurn()
   const { ledger } = booth.book
   app.every(30_000, () => void ledger.flush())
   let show = new Show(booth, performance.now())
@@ -79,16 +87,15 @@ export async function openStage(app: Scope): Promise<void> {
     },
     set volume(level) {
       speaker.master = level
-      localStorage.setItem(VOLUME, String(level))
+      remember(VOLUME, String(level))
     },
     get home() {
       return homeNow()
     },
     set home(address) {
-      if (address) localStorage.setItem(HOME, address)
-      else localStorage.removeItem(HOME)
+      remember(HOME, address)
     },
-    wall: () => performance.now() - wallAt < 3000,
+    wall: () => booth.wall === true,
     changed: () => lookout.tell(),
     beep: () => speaker.cue('first', performance.now()),
   })

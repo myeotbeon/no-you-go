@@ -7,10 +7,15 @@ import { minute } from '../src/home/minute.ts'
 import { minuteOf, numberOf } from '../src/home/number.ts'
 import { type Modules, qr } from '../src/home/qr.ts'
 import { Rerun } from '../src/home/rerun.ts'
+import { Ledger } from '../src/kernel/ledger.ts'
 import { rng } from '../src/kernel/rng.ts'
-import { DEAF } from '../src/show/booth.ts'
+import { Book, type Entry, isEntry } from '../src/show/book.ts'
+import { type Booth, type Button, DEAF } from '../src/show/booth.ts'
+import { Show } from '../src/show/show.ts'
 import type { Take } from '../src/sim/take.ts'
 import { lengths } from '../src/sound/lines.ts'
+import { Stage } from '../src/stage/stage.ts'
+import { KEYS } from '../tools/bot.ts'
 import { day } from '../tools/day.ts'
 
 const HOME = 'https://somewhere.example/no-you-go/#'
@@ -98,6 +103,33 @@ describe('The code', () => {
     }
   })
 
+  it('leaves the presses out that nobody has heard, before the dots get too small', async () => {
+    for (const people of [1, 2, 3]) {
+      const r = rng(`hammer ${people}`)
+      const book = new Book(await Ledger.open('hammer', isEntry, null))
+      const booth: Booth = { stage: new Stage(), ears: DEAF, lengths: lengths(), book, seed: () => String(r.next()) }
+      const show = new Show(booth, 0)
+      const keys = KEYS.slice(0, people)
+      show.press(keys[0] as Button, 0)
+      for (let step = 1; show.scene.name !== 'result'; step++) {
+        const now = step * 10
+        // Down for 60 ms, up for 70, all the time, and nobody waits for anybody.
+        keys.forEach((key, i) => {
+          if ((step + 4 * i) % 13 === 0) show.press(key, now)
+          if ((step + 4 * i) % 13 === 6) show.release(key.id, now)
+        })
+        show.tick(now)
+      }
+      const { take } = book.today[0] as Entry
+      const heard = minute(take, lengths())
+      const { code } = keep(take, 'c0ffee12', lengths(), HOME.slice(0, -1))
+      const digits = (read(code as Modules) as string).split('#')[1] as string
+      const { take: home } = minuteOf(BigInt(digits)) as { take: Take }
+      expect(home.presses.length).toBeLessThan(take.presses.length * 0.75)
+      expect({ ...minute(home, lengths()), seats: 0 }).toEqual({ ...heard, seats: 0 })
+    }
+  })
+
   it('gives up when no camera could read it any more', () => {
     expect(qr(HOME, '7'.repeat(4000))).toBeNull()
   })
@@ -168,6 +200,7 @@ describe('In somebody else\'s pocket', () => {
   it('needs an address that a telephone can open', () => {
     expect(addressOf('https://somewhere.example/no-you-go/')).toBe('https://somewhere.example/no-you-go/')
     expect(addressOf(' somewhere.example/game.html#1234 ')).toBe('https://somewhere.example/game.html')
+    expect(addressOf('https://somewhere.example/play?booth=7#1234')).toBe('https://somewhere.example/play?booth=7')
     expect(addressOf('  ')).toBe('')
     for (const no of ['http://somewhere.example/', 'file:///C:/no-you-go.html', 'the game', 'https://', 'localhost']) expect(addressOf(no)).toBeNull()
   })

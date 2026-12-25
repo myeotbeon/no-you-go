@@ -6,6 +6,7 @@ import { type BubbleLook, drawBall, drawBubble, drawImpact, drawWords, FACE, out
 import { ART, drawMate, frameOf, type Pose } from './cast-art.ts'
 import { Cel, Print } from './cel.ts'
 import { boil, brush, circle, curve, fill, INK, PAPER, type Pt, trace, wobble } from './ink.ts'
+import { type Checking, prompt } from './prompt.ts'
 import { drawSky, skyAt } from './sky.ts'
 
 export type Tone = 'plain' | 'bad' | 'good'
@@ -170,8 +171,10 @@ export class Stage {
   /** the height a squad has to beat today, and the one that the last squad got */
   record = 0
   last = 0
-  /** a mic check: this once they are supposed to talk at the same time */
-  checking = false
+  /** a mic check */
+  checking: Checking = null
+  /** there are no keys here, only the glass */
+  touch = false
   /** the last chord: since when each of them has been in it. There is none before the ninth cloud is over */
   chorus: (number | null)[] | null = null
   /** what the desk signs say when it is over, and the one everybody has turned to */
@@ -542,7 +545,8 @@ export class Stage {
       ctx.translate(x, TABLE + Math.max(-30, under))
       this.#drawFigure(ctx, chair.who, seat, now, take, channel)
       ctx.restore()
-      return [x + b.voice[0], TABLE + b.voice[1] + under]
+      // Whoever is still on their way up from under the table is heard from behind its edge.
+      return [x + b.voice[0], Math.min(TABLE - 12, TABLE + b.voice[1] + under)]
     })
     ctx.restore()
 
@@ -600,7 +604,7 @@ export class Stage {
     const beat = (now % 1500) / 1500
     const press = beat < 0.1 ? beat * 10 : beat < 0.42 ? 1 : beat < 0.52 ? 1 - (beat - 0.42) * 10 : 0
     const down = Math.round(34 * press)
-    easel.invitation.lay(ctx, `${take} ${down}`, [-190, -330, 380, 340], (pen) => drawInvitation(pen, down, take))
+    easel.invitation.lay(ctx, `${take} ${down} ${this.touch}`, [-190, -330, 380, 340], (pen) => drawInvitation(pen, down, take, this.touch ? ['hold', 'right', 'here'] : ['hold', 'any', 'key']))
   }
 
   #drawVoices(ctx: CanvasRenderingContext2D, now: number, take: number, channel: Channel, mouths: readonly Pt[]): void {
@@ -817,19 +821,11 @@ export class Stage {
     const y = TABLE + PLANK / 2 - 3
     ctx.textBaseline = 'middle'
     ctx.textAlign = 'left'
-    if (chair.away) {
-      ctx.font = `28px ${FACE}`
-      ctx.textAlign = 'center'
-      ctx.fillStyle = '#75674c'
-      ctx.fillText('gone? we saved your seat', x, y)
-      ctx.textAlign = 'left'
-      return
-    }
     if (chair.person) {
       const label = chair.key ?? '?'
       const verdict = this.verdicts[seat]
       const held = channel.holding(seat)
-      const [words, alarm] = this.room > 0 ? [verdict?.text ?? 'was you', verdict?.worst] : this.#prompt(seat, held, channel)
+      const [words, alarm] = this.room > 0 ? (chair.away ? ['left early'] : [verdict?.text ?? 'was you', verdict?.worst]) : chair.away && !this.chorus ? ['still here? hold'] : this.#prompt(seat, channel)
       ctx.font = `30px ${FACE}`
       const ww = ctx.measureText(words).width
       ctx.font = `26px ${FACE}`
@@ -866,15 +862,11 @@ export class Stage {
     ctx.restore()
   }
 
-  /** What somebody should do with their finger right now, and whether it cannot wait. */
-  #prompt(seat: Seat, held: number, channel: Channel): [words: string, alarm: boolean] {
-    if (this.chorus) {
-      const since = channel.now - this.#landedAt
-      return this.chorus[seat] != null ? ['keep holding', false] : since >= 0 && since < 1000 ? ['heard!', false] : ['hold!', true]
-    }
-    if (channel.talking(seat)) return channel.talkers.length === 1 ? ['keep holding', false] : this.checking ? ['louder!', false] : ['let go?', true]
-    if (channel.hand(seat).length === 0) return [held > 0 ? 'ready' : 'nothing yet', false]
-    return held > 600 ? ['now let go', true] : ['hold to talk', false]
+  #prompt(seat: Seat, channel: Channel): [words: string, alarm: boolean] {
+    if (!this.chorus) return prompt(channel, seat, this.checking)
+    const since = channel.now - this.#landedAt
+    if (since >= 0 && since < 1000) return ['heard!', false]
+    return this.chorus[seat] != null || channel.holding(seat) > 0 ? ['keep holding', false] : ['hold!', true]
   }
 
   /** The hall they started from. It is under them for exactly one cloud. */
@@ -1067,7 +1059,7 @@ function fade(ctx: CanvasRenderingContext2D, print: OffscreenCanvas, colour: str
 }
 
 /** @param down how far it is pressed, in pixels */
-function drawInvitation(ctx: CanvasRenderingContext2D, down: number, take: number): void {
+function drawInvitation(ctx: CanvasRenderingContext2D, down: number, take: number, [first, second, third]: readonly [string, string, string]): void {
   const w = 134
   const side = curve([[-w - 8, -36], [-w - 2, -8], [-w + 24, 0, 1], [w - 24, 0, 1], [w + 2, -8], [w + 8, -36], [w - 4, -190 + down, 1], [-w + 4, -190 + down, 1]], true, 14)
   const cap = curve([[-w + 6, -196 + down], [-w + 20, -216 + down], [0, -221 + down], [w - 20, -216 + down], [w - 6, -196 + down], [w + 2, -70 + down], [w - 12, -50 + down], [0, -45 + down], [-w + 12, -50 + down], [-w - 2, -70 + down]], true, 12)
@@ -1096,11 +1088,11 @@ function drawInvitation(ctx: CanvasRenderingContext2D, down: number, take: numbe
   ctx.textBaseline = 'middle'
   ctx.fillStyle = INK
   ctx.font = `38px ${FACE}`
-  ctx.fillText('hold', 0, -174 + down)
+  ctx.fillText(first, 0, -174 + down)
   ctx.font = `64px ${FACE}`
-  ctx.fillText('any', 0, -128 + down)
+  ctx.fillText(second, 0, -128 + down)
   ctx.font = `46px ${FACE}`
-  ctx.fillText('key', 0, -80 + down)
+  ctx.fillText(third, 0, -80 + down)
   ctx.textAlign = 'left'
   for (const side of [-1, 1] as const) {
     const cup = circle(side * (w + 4), -124 + down, 24, 48)

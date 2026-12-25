@@ -39,6 +39,8 @@ export interface Booth {
   readonly book: Book
   /** where somebody who is not here can open this same file; without it there is no code to scan */
   readonly home?: string | undefined
+  /** there is a second screen, and it keeps the code of one squad up while the next one plays */
+  readonly wall?: boolean
   /** a new seed for every session */
   seed(): string
 }
@@ -67,4 +69,6 @@ export interface Scene {
   release(id: string, at: number): void
   tick(now: number): void
   draw(ctx: CanvasRenderingContext2D, now: number): void
+  /** Everybody has gone, and it will not go on. The last chance to write something down. */
+  abandon(now: number): void
 }

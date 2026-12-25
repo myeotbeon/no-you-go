@@ -1,6 +1,6 @@
 import { Ledger } from '../kernel/ledger.ts'
 import { WallLink } from '../kernel/link.ts'
-import { rng } from '../kernel/rng.ts'
+import { dice, rng } from '../kernel/rng.ts'
 import type { Scope } from '../kernel/scope.ts'
 import { Book, isEntry } from '../show/book.ts'
 import { lengths } from '../sound/lines.ts'
@@ -15,8 +15,8 @@ export async function openWall(app: Scope): Promise<void> {
   document.title = 'No, you go. (second screen)'
   const glass = await Glass.open(app)
   glass.surround(WALLPAPER, WALLPAPER)
-  const nobody = new Book(await Ledger.open('nobody', isEntry, undefined))
-  const wall = new Wall(lengths(), nobody, rng(crypto.randomUUID()))
+  const nobody = new Book(await Ledger.open('nobody', isEntry, null))
+  const wall = new Wall(lengths(), nobody, rng(dice()))
   const link = new WallLink<Sight, Beat, Stray>(app, LINK, wall, () => performance.now())
   // Whoever dragged this window to its place has left it in front, and then every key goes here instead of to the game.
   const since = (at: number): number => performance.timeOrigin + at

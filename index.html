@@ -10,11 +10,14 @@
 <style>
 html{background:#17120f}
 html,body{margin:0;height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-canvas{display:block;width:100vw;height:100vh;height:100dvh;object-fit:contain;cursor:none}
+canvas{display:block;width:100vw;height:100dvh;object-fit:contain;cursor:none}
+.turn{display:none;position:fixed;inset:auto 0 16vh;margin:0;text-align:center;font:8vw Caprasimo;color:#fffdf6;pointer-events:none}
+@media (pointer:coarse) and (orientation:portrait){.turn:not([hidden]){display:block}}
 </style>
 </head>
 <body>
 <canvas width="1920" height="1080"></canvas>
+<p class="turn" hidden>Turn me sideways.</p>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -67,6 +67,8 @@ type Alphabet = readonly [first: number, count: number]
 /** What can be printed on a key. */
 const KEYS: Alphabet = [32, 95]
 const PRESSES = 4096
+/** No code that a camera can read holds more digits than this. */
+export const DIGITS = 5000
 /** Somebody will cut the end off a link one day. */
 const CHECK = 999_983n
 

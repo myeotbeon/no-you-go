@@ -4,6 +4,10 @@ import type { Book } from '../show/book.ts'
 import type { Button } from '../show/booth.ts'
 import { csv, summary } from '../show/daybook.ts'
 import { addressOf } from '../home/address.ts'
+import { numberOf } from '../home/number.ts'
+import { type Modules, qr } from '../home/qr.ts'
+import { BUILD } from '../show/scenes.ts'
+import { NAMES } from '../sim/cast.ts'
 import { fullScreen } from './glass.ts'
 import './staff.css'
 
@@ -24,6 +28,9 @@ export interface Backstage {
   beep(): void
 }
 
+/** A minute in which nobody touches a key. That is all it takes to see whether an address is right. */
+const TRIAL = numberOf({ seed: '00000000c0de', seats: NAMES.slice(0, 5).map((who, seat) => ({ who, person: seat === 2, key: 'YOU' })), presses: [] }, BUILD)
+
 /** Without a hand on the mouse for this long, the panel closes by itself, ms. */
 const LEFT_OPEN = 120_000
 
@@ -38,6 +45,17 @@ function save(scope: Scope, name: string, type: string, text: string): void {
   const url = URL.createObjectURL(new Blob([text], { type }))
   scope.hold(name, () => URL.revokeObjectURL(url))
   el('a', { href: url, download: name }).click()
+}
+
+/** So many dots for every module, and the white edge that a camera needs. */
+const DOTS = 5
+function print(canvas: HTMLCanvasElement, code: Modules): void {
+  canvas.width = canvas.height = (code.length + 8) * DOTS
+  const pen = canvas.getContext('2d') as CanvasRenderingContext2D
+  pen.fillStyle = '#fff'
+  pen.fillRect(0, 0, canvas.width, canvas.height)
+  pen.fillStyle = '#17120f'
+  code.forEach((row, y) => row.forEach((dark, x) => dark && pen.fillRect((x + 4) * DOTS, (y + 4) * DOTS, DOTS, DOTS)))
 }
 
 /** Behind the curtain. A right click opens it, or Ctrl, Alt and S together: visitors have no mouse, and three hands are never that lucky. */
@@ -113,9 +131,14 @@ export class Staff {
     const troubles = el('dd')
     const home = el('input', { type: 'text', inputMode: 'url', value: this.#backstage.home, placeholder: 'https://', ariaLabel: 'Address of this game on the web', spellcheck: false })
     const code = el('span')
+    const trial = el('canvas')
     const sayCode = (): void => {
+      const { home: address } = this.#backstage
+      const modules = address ? qr(`${address}#`, String(TRIAL)) : null
+      trial.hidden = modules === null
+      if (modules) print(trial, modules)
       code.className = ''
-      code.textContent = this.#backstage.home ? ' Every result has a code for telephones that opens this page.' : ' Results have no code yet. Put no-you-go.html on the web, and type its address here.'
+      code.textContent = modules ? ' Every result has a code for telephones that opens this page. Try it with this one: it should start to play.' : ' Results have no code yet. Put no-you-go.html on the web, and type its address here.'
     }
     sayCode()
     home.onchange = () => {
@@ -128,6 +151,8 @@ export class Staff {
       this.#backstage.home = address
       home.value = this.#backstage.home
       sayCode()
+      // Otherwise it goes on listening, and the next five keys end up in the address.
+      home.blur()
     }
     const tell = (): void => {
       sound.textContent = `${this.#backstage.sound()} `
@@ -175,7 +200,7 @@ export class Staff {
         ...line('Keyboard').map((node, i) => (i === 1 ? keys : node)),
         ...line('Picture').map((node, i) => (i === 1 ? picture : node)),
         ...line('Second screen').map((node, i) => (i === 1 ? wall : node)),
-        ...line('Take it home', home, code),
+        ...line('Take it home', home, code, trial),
         ...line('Memory').map((node, i) => (i === 1 ? disk : node)),
         ...line('Trouble').map((node, i) => (i === 1 ? troubles : node)),
       ),

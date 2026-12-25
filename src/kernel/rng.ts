@@ -58,3 +58,6 @@ function hash(text: string): [number, number, number, number] {
   h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179)
   return [h1 | 0, h2 | 0, h3 | 0, h4 | 0]
 }
+
+/** Forty-eight bits out of thin air: no two squads will ever share a minute, and it still fits into a code that a telephone can read. */
+export const dice = (): string => Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) => byte.toString(16).padStart(2, '0')).join('')

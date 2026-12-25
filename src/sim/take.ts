@@ -38,7 +38,8 @@ export class Replay {
   }
 }
 
-const LONGER_THAN_ANY_SESSION = 600_000
+/** ms */
+export const LONGER_THAN_ANY_SESSION = 600_000
 
 /** The same minute with a cardboard box in every seat that had a person in it. A box does not press anything. */
 export function withoutYou(take: Take, waves: readonly Wave[], script: Script): number {

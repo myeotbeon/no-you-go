@@ -10,6 +10,8 @@ import { type Minute, minute } from './minute.ts'
 const PAUSE = 1600
 /** ...and then it could start again. */
 const REST = 3500
+/** as long as a picture */
+const STEP = 16
 
 /** Somebody's minute, played again out of nothing but the number in their link. It can be wound to any moment. */
 export class Rerun {
@@ -31,10 +33,16 @@ export class Rerun {
     this.#act = this.#from(0)
   }
 
-  /** There is no way back in a session. But a whole one is only a few thousand steps, and nobody notices how it is done. */
+  /**
+   * There is no way back in a session. But a whole one is only a few thousand steps, and nobody notices how it is done.
+   * Whoever lands in the last chord has to be led up to it: the mouths, the bubble and the sign all have to get there first. Nobody listens on the way.
+   */
   #from(t: number): LiveAct {
-    const act = new LiveAct({ name: this.name, take: { ...this.#take, presses: [...this.#take.presses] }, t, check: false }, this.#take.seats, { record: 0, last: 0 }, this.#lengths, this.#ears)
+    const { end } = this.minute
+    const act = new LiveAct({ name: this.name, take: { ...this.#take, presses: [...this.#take.presses] }, t: Math.min(t, end), check: false }, this.#take.seats, { record: 0, last: 0 }, this.#lengths)
     act.finish()
+    for (let at = end; at < t; at += STEP) act.tick(Math.min(STEP, t - at))
+    act.ears = this.#ears
     return act
   }
 

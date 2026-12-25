@@ -123,14 +123,21 @@ function drawList(ctx: CanvasRenderingContext2D, { boards, newest, squads, peopl
   ctx.textAlign = 'left'
 }
 
-/** In the place of the list, as long as the squad it is about may still be standing there. */
-function drawTakeHome(ctx: CanvasRenderingContext2D, code: Modules, take: number): void {
+/** What the last squad can take with them. */
+export interface Souvenir {
+  name: string
+  code: Modules
+}
+
+/** In the place of the list. The next squad may be playing already, so it says whose it is. */
+function drawTakeHome(ctx: CanvasRenderingContext2D, { name, code }: Souvenir, take: number): void {
   const { x, y, w } = LIST
   fill(ctx, frame(LIST), PAPER)
   brush(ctx, frame(LIST), 10, 620, take)
-  block(ctx, 'Take your minute home', x + w / 2, y + 16, w - 50, 70, 44, INK, 'center')
-  drawCode(ctx, code, x + (w - 392) / 2, y + 106, 392)
-  block(ctx, 'This is not a link to a recording. It is the recording.', x + w / 2, y + 522, w - 60, 82, 32, FAINT, 'center')
+  block(ctx, name, x + w / 2, y + 14, w - 44, 48, 40, RED, 'center')
+  block(ctx, 'Take your minute home', x + w / 2, y + 60, w - 44, 48, 40, INK, 'center')
+  drawCode(ctx, code, x + (w - 392) / 2, y + 118, 392)
+  block(ctx, 'Point your phone here. It plays again, with sound.', x + w / 2, y + 522, w - 44, 84, 34, INK, 'center')
 }
 
 /** Before anybody has been drowned out. */
@@ -171,14 +178,14 @@ function drawUnheard(ctx: CanvasRenderingContext2D, { count, papers, rule }: Unh
 /**
  * Everything that stands still between two frames.
  * @param chase put the last squad in the yellow box, not the best one
- * @param code what they can take home, if they are still here
+ * @param souvenir what the last squad can take home, if they are still here
  */
-export function drawPage(ctx: CanvasRenderingContext2D, sight: Sight, table: Table, chase: boolean, unheard: Unheard, code: Modules | null, take: number): void {
+export function drawPage(ctx: CanvasRenderingContext2D, sight: Sight, table: Table, chase: boolean, unheard: Unheard, souvenir: Souvenir | null, take: number): void {
   ctx.fillStyle = WALLPAPER
   ctx.fillRect(0, 0, 1920, 1080)
   const last = chase ? sight.lasts[table] : null
   drawBest(ctx, last ?? sight.boards[table][0], table, last !== null, take)
-  if (code) drawTakeHome(ctx, code, take)
+  if (souvenir) drawTakeHome(ctx, souvenir, take)
   else drawList(ctx, sight, table, last !== null, take)
   drawUnheard(ctx, unheard, take)
 }

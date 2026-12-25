@@ -24,10 +24,36 @@ describe('Ledger', () => {
   })
 
   it('keeps running without a disk and says so', async () => {
-    const ledger = await Ledger.open('t', isRow, undefined)
+    const ledger = await Ledger.open('t', isRow, null)
     await ledger.append({ at: 1, name: 'ada' })
     expect(ledger.health).toBe('memory-only')
     expect(ledger.size).toBe(1)
+  })
+
+  it('opens where a page may not keep anything, and where it is forbidden even to ask', async () => {
+    const forbidden = new DOMException('The operation is insecure.', 'SecurityError')
+    const strict = { open: () => { throw forbidden } } as unknown as IDBFactory
+    expect((await Ledger.open('t', isRow, strict)).health).toBe('memory-only')
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, get: () => { throw forbidden } })
+    try {
+      const ledger = await Ledger.open('t', isRow)
+      await ledger.append({ at: 1, name: 'ada' })
+      expect(ledger.since(0)).toHaveLength(1)
+    } finally {
+      Reflect.deleteProperty(globalThis, 'indexedDB')
+    }
+  })
+
+  it('does not wait for ever for a disk that says nothing at all', async () => {
+    vi.useFakeTimers()
+    try {
+      const silent = { open: () => ({}) } as unknown as IDBFactory
+      const opening = Ledger.open('t', isRow, silent)
+      await vi.advanceTimersByTimeAsync(6000)
+      expect((await opening).health).toBe('memory-only')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('does not give up on a disk that has refused once', async () => {

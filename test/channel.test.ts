@@ -95,6 +95,24 @@ describe('hold to talk', () => {
     expect(mine[0]?.at).toBe(dealt?.at)
   })
 
+  it('but never by cutting in on somebody', () => {
+    const c = two({ calls: 4, spread: 0.1 })
+    c.advance(0)
+    const [first, second] = c.hand(0).length > 0 ? ([0, 1] as const) : ([1, 0] as const)
+    c.down(first, 5)
+    c.down(second, 10)
+    // Now the next thing to say arrives, and it is for the one who is waiting. The other one is in the middle of a sentence.
+    let now: number = 10
+    while (c.hand(second).length === 0) c.advance((now += 10))
+    expect(c.talking(first)).toBe(true)
+    expect(c.talking(second)).toBe(false)
+    // It does not come out by itself later on, either: they have to let go, and hold again.
+    expect(c.waiting(second)).toBe(false)
+    const moments = c.advance(6000)
+    expect(only(moments, 'heard')).toHaveLength(1)
+    expect(moments.some((m) => m.kind === 'talk' && m.seat === second)).toBe(false)
+  })
+
   it('and one that has been let go again does not', () => {
     const c = two({ calls: 4, spread: 0.4 })
     c.advance(0)

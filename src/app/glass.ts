@@ -67,6 +67,11 @@ export class Glass {
   }
 }
 
+/** A telephone that is held upright shows a picture as high as a thumb. */
+export function askToTurn(): void {
+  ;(document.querySelector('.turn') as HTMLElement).hidden = false
+}
+
 /** A screen that switches itself off at a booth is worse than a crash. */
 export function stayAwake(scope: Scope): void {
   const ask = (): void => void navigator.wakeLock?.request('screen').catch(() => {})

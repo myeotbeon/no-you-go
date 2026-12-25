@@ -36,7 +36,8 @@ const VERDICT = 250
 /** What the five of them do while the result is up. It is the same on both screens. */
 export function pose(stage: Stage, r: Pick<Results, 'height' | 'first' | 'better' | 'verdicts'>, t: number, now: number): void {
   stage.height = r.height
-  stage.cards = stage.altimeter = stage.checking = false
+  stage.cards = stage.altimeter = false
+  stage.checking = null
   stage.chorus = null
   stage.room = 236
   // Whoever has something to be glad about is still glad when the second page is up. That is the one they photograph.
@@ -111,7 +112,7 @@ export function paper(ctx: CanvasRenderingContext2D, x: number, y: number, w: nu
   brush(ctx, edge, 9, seed, take)
 }
 
-export function drawResults(ctx: CanvasRenderingContext2D, r: Results, t: number, now: number, again: number): void {
+export function drawResults(ctx: CanvasRenderingContext2D, r: Results, t: number, now: number): void {
   const take = boil(now)
   const nine = r.height > 8.999
   const shown = r.height * ease((t - 350) / 1300)
@@ -204,10 +205,8 @@ export function drawResults(ctx: CanvasRenderingContext2D, r: Results, t: number
     plan.lines.forEach((line, k) => ctx.fillText(line.text, 0, 3 + (k - (plan.lines.length - 1) / 2) * plan.size * 1.08))
     ctx.restore()
   }
-  if (t > RESULTS_READY) drawInvite(ctx, 'Hold a key to go again', now, again)
 }
 
-/** The strip at the very bottom that says what a key would do. It fills up while somebody is holding one. */
 /** For the staff, not for the visitors. */
 export function drawAside(ctx: CanvasRenderingContext2D, text: string, colour = '#a89f8c'): void {
   ctx.font = '16px sans-serif'
@@ -217,6 +216,7 @@ export function drawAside(ctx: CanvasRenderingContext2D, text: string, colour = 
   ctx.fillText(text, 1886, 1072)
 }
 
+/** The strip at the very bottom that says what a key would do. It fills up while somebody is holding one. */
 export function drawInvite(ctx: CanvasRenderingContext2D, text: string, now: number, held: number): void {
   const beat = 1 + 0.02 * Math.sin(now / 220)
   ctx.save()
