@@ -33,6 +33,9 @@ export const PEOPLE = {
   first: { react: [260, 420], nerve: [150, 900], reads: false, redFirst: false, crossed: 'mixed' },
   learnt: { react: [220, 330], nerve: [40, 260], reads: true, redFirst: true, crossed: 'judge' },
   agreed: { react: [240, 380], nerve: [60, 220], reads: true, redFirst: false, crossed: 'judge', protocol: true },
+  // What is it that makes them so good? Each of these two has one half of it: strangers with a plan, and the same five without one.
+  planned: { react: [260, 420], nerve: [150, 900], reads: false, redFirst: false, crossed: 'mixed', protocol: true },
+  listening: { react: [240, 380], nerve: [60, 220], reads: true, redFirst: false, crossed: 'judge' },
   shy: { react: [260, 420], nerve: [900, 2000], reads: true, redFirst: true, crossed: 'yield' },
   // The dumb strategies. If one of these did as well as `learnt`, there would be no game.
   bulldozer: { react: [200, 300], nerve: [0, 60], reads: false, redFirst: false, crossed: 'hold', deaf: true },

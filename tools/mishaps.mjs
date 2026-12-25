@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { numberOf } from '../src/home/number.ts'
+import { SEAT_X, W } from '../src/stage/stage.ts'
 import { BUILD } from '../vite.config.ts'
 import { openBooth, wait } from './booth.ts'
 import { day } from './day.ts'
@@ -173,6 +174,41 @@ const MISHAPS = {
     while (context.pages().length < 2) await wait(50)
     for (const page of context.pages()) if (page !== stage) await page.waitForFunction(() => window.sight?.live?.take.presses.length > 0)
     must('the round has gone on', (await scene(stage)) === 'play')
+  }),
+
+  'somebody opens the game a second time': () => asABooth(async ({ context, stage, wall }) => {
+    const other = await context.newPage()
+    await other.goto(stage.url())
+    await other.waitForFunction(() => window.sight)
+    await hold(stage, 'Space', 900)
+    await stage.waitForFunction(() => window.sight.scene === 'check', undefined, { timeout: 20_000 })
+    // Whoever talks to the second screen says when they were touched last. So one voice is one number.
+    const [voices, scenes] = await wall.evaluate(() => new Promise((ok) => {
+      const heard = [new Set(), new Set()]
+      new BroadcastChannel('no-you-go').onmessage = ({ data }) => {
+        if ('touched' in data) heard[0].add(data.touched)
+        if (data.kind === 'state') heard[1].add(data.state.scene)
+      }
+      setTimeout(() => ok(heard.map((set) => [...set])), 6000)
+    }))
+    must(`only the one that is being played talks to the second screen, not ${voices.length}`, voices.length === 1)
+    must(`and it shows nothing else, but there was ${scenes}`, scenes.every((name) => name === 'check' || name === 'play'))
+  }),
+
+  'somebody puts a finger on a chair, lets go, and does it again': () => inATab(async (page) => {
+    await page.goto(pathToFileURL('dist/index.html').href)
+    await page.waitForFunction(() => window.sight)
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+    for (const ms of [500, 900]) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: (1280 * SEAT_X[1]) / W, y: 480 }] })
+      await wait(ms)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await wait(300)
+    }
+    await page.waitForFunction(() => window.sight.scene === 'check', undefined, { timeout: 20_000 })
+    const taken = await page.evaluate(() => window.sight.chairs.flatMap((chair, seat) => (chair?.person ? [seat] : [])))
+    must(`they are one person, in the chair that they have touched, but ${taken} is taken`, taken.join() === '1')
   }),
 
   'the keys go to the second screen': () => asABooth(async ({ stage, wall }) => {

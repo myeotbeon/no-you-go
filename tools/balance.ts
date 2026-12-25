@@ -21,6 +21,8 @@ const tables: [string, PersonName[]][] = [
   ['three strangers', ['first', 'first', 'first']],
   ['five strangers', ['first', 'first', 'first', 'first', 'first']],
   ['five who agreed', ['agreed', 'agreed', 'agreed', 'agreed', 'agreed']],
+  ['five, only a plan', ['planned', 'planned', 'planned', 'planned', 'planned']],
+  ['five, only listening', ['listening', 'listening', 'listening', 'listening', 'listening']],
   ['two who agreed', ['agreed', 'agreed']],
   ['five, one hammers', ['first', 'first', 'first', 'first', 'hammer']],
   ['five, one taps slowly', ['first', 'first', 'first', 'first', 'slowHammer']],
