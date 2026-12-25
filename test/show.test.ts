@@ -321,8 +321,27 @@ describe('The strip under the table', () => {
     const told = listening(stage)
     const coach = new Coach(stage, { last: 0 })
     const call = { id: 1, seat: 0, line: 'x', ms: 900, urgent: false, wave: 0, dealtAt: 0, dueAt: 9000 }
-    return { told, see: (m: Partial<Moment> & Pick<Moment, 'kind'>) => coach.see({ call, seat: 0, ...m } as Moment, channel) }
+    return { stage, channel, told, see: (m: Partial<Moment> & Pick<Moment, 'kind'>) => coach.see({ call, seat: 0, ...m } as Moment, channel) }
   }
+
+  it('does not change faster than somebody can look, whatever the table does', async () => {
+    const { stage, channel } = await lesson(5)
+    stage.tell('One', 0)
+    stage.tell('Two', 100)
+    stage.step(0.016, 400, channel)
+    expect(stage.told).toBe('One')
+    stage.step(0.016, 510, channel)
+    expect(stage.told).toBe('Two')
+    // They run into each other and make room for each other, ten times a second.
+    const seen: string[] = []
+    for (let t = 5000; t < 8000; t += 20) {
+      if (t % 100 === 0) stage.tell(t % 200 ? '“Sorry.” “No, you go.”' : 'Two at once!', t, 1200)
+      stage.step(0.02, t, channel)
+      if (stage.told !== seen.at(-1)) seen.push(stage.told)
+    }
+    expect(seen.length).toBeGreaterThan(1)
+    expect(seen.length).toBeLessThanOrEqual(7)
+  })
 
   it('says a thing again if it was gone before anybody could have read it, and otherwise only once', async () => {
     const red = { id: 2, seat: 3, line: 'y', ms: 900, urgent: true, wave: 0, dealtAt: 0, dueAt: 9000 }
