@@ -510,6 +510,20 @@ describe('The second screen', () => {
   })
 })
 
+describe('What a key is called', () => {
+  it('is what somebody would look for on the keyboard in front of them', async () => {
+    const { label } = await import('../src/app/buttons.ts')
+    const called = (code: string, key: string): string => label(code, key)
+    expect([called('KeyQ', 'q'), called('KeyQ', 'Q'), called('Digit1', '!'), called('Space', ' ')]).toEqual(['Q', 'Q', '!', 'SPACE'])
+    // A dot alone on a key cap is not something to look for.
+    expect([called('Period', '.'), called('NumpadDecimal', ','), called('Slash', '-'), called('Quote', "'")]).toEqual(['DOT', 'DOT', 'MINUS', 'QUOTE'])
+    // Letters with something on top have to fit into the alphabet of the code that people take home.
+    expect([called('Semicolon', 'ö'), called('Semicolon', 'Ñ'), called('BracketLeft', 'å'), called('Quote', 'æ')]).toEqual(['O', 'N', 'A', 'AE'])
+    // Another alphabet, or a key that waits for the next one.
+    expect([called('KeyQ', 'ㅂ'), called('Semicolon', 'ж'), called('KeyE', 'Dead'), called('Numpad4', 'ArrowLeft')]).toEqual(['Q', ';', 'E', '4'])
+  })
+})
+
 describe('Boxes with buttons', () => {
   const pad = (mapping: GamepadMappingType, ...down: number[]) => ({ index: 1, mapping, buttons: Array.from({ length: 12 }, (_, i) => ({ pressed: down.includes(i), touched: false, value: 0 })) })
 

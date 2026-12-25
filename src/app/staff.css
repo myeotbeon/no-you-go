@@ -6,13 +6,13 @@
 .staff dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 22px;margin:0}
 .staff dt{font-weight:600}
 .staff dd{margin:0}
-.staff dd.bad{color:#c81f0e;font-weight:600}
+.staff .bad{color:#c81f0e;font-weight:600}
 .staff .row{display:flex;flex-wrap:wrap;gap:10px}
 .staff button{font:inherit;font-weight:600;color:#17120f;background:#ffcf0f;border:3px solid #17120f;border-radius:4px;padding:8px 14px;cursor:pointer}
 .staff button:hover{background:#ffe064}
 .staff button:focus-visible{outline:4px solid #2257f0;outline-offset:2px}
 .staff button.plain{background:#fffdf6}
-.staff input[type=text]{font:inherit;color:inherit;background:#fff;border:3px solid #17120f;border-radius:4px;padding:3px 8px;width:300px}
+.staff input[type=text]{font:inherit;color:inherit;background:#fff;border:3px solid #17120f;border-radius:4px;padding:3px 8px;width:min(520px,96%)}
 .staff input[type=range]{width:220px;accent-color:#17120f;vertical-align:middle}
 .staff .hours{display:flex;align-items:flex-end;gap:6px;height:132px}
 .staff .hours div{flex:1;max-width:64px;text-align:center;font-size:14px}

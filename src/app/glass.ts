@@ -52,7 +52,9 @@ export class Glass {
 
   /** Not every screen is 16 by 9. The picture goes on as far as the glass does. */
   surround(above: string, below: string): void {
-    const paint = innerWidth / innerHeight > W / H ? above : `linear-gradient(${above} 50%,${below} 50%)`
+    // Beside the picture the ground is where it is in the picture. Above and below it, half and half is enough.
+    const edge = innerWidth / innerHeight > W / H ? 91.5 : 50
+    const paint = `linear-gradient(${above} ${edge}%,${below} ${edge}%)`
     if (paint !== this.#around) document.documentElement.style.background = this.#around = paint
   }
 

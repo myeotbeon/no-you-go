@@ -18,7 +18,11 @@ const ROWS = [
   ['CapsLock', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote', 'Enter'],
   ['ShiftLeft', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash', 'ShiftRight'],
 ]
-const NAMED: Record<string, string> = { Space: 'SPACE', Enter: 'ENTER', Backspace: 'BACK', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', ArrowUp: 'UP', ArrowDown: 'DOWN', Delete: 'DEL', Insert: 'INS', Home: 'HOME', End: 'END', PageUp: 'PG UP', PageDown: 'PG DN', NumpadEnter: 'ENTER', NumpadAdd: '+', NumpadSubtract: '-', NumpadMultiply: '*', NumpadDivide: '/', NumpadDecimal: '.' }
+const NAMED: Record<string, string> = { Space: 'SPACE', Enter: 'ENTER', Backspace: 'BACK', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', ArrowUp: 'UP', ArrowDown: 'DOWN', Delete: 'DEL', Insert: 'INS', Home: 'HOME', End: 'END', PageUp: 'PG UP', PageDown: 'PG DN', NumpadEnter: 'ENTER', NumpadAdd: '+', NumpadSubtract: 'MINUS', NumpadMultiply: '*', NumpadDivide: '/', NumpadDecimal: 'DOT' }
+/** A dot in the middle of a cap is not something to look for on a keyboard. The o with a stroke, the ae and the sharp s have no simpler letter inside them. */
+const SPOKEN: Record<string, string> = { '.': 'DOT', ',': 'COMMA', "'": 'QUOTE', '-': 'MINUS', '\u00f8': 'O', '\u00e6': 'AE', '\u00df': 'SS' }
+/** what is printed there on most keyboards, for the ones with another alphabet on them */
+const PRINTED: Record<string, string> = { Semicolon: ';', Quote: 'QUOTE', Comma: 'COMMA', Period: 'DOT', Slash: '/', Backslash: '\\', IntlBackslash: '\\', BracketLeft: '[', BracketRight: ']', Backquote: '`', Minus: 'MINUS', Equal: '=' }
 
 /** Where a key lies, 0 left to 1 right, so that people sit the way they stand. */
 export function place(code: string): number {
@@ -31,10 +35,13 @@ export function place(code: string): number {
 }
 
 export function label(code: string, key: string): string {
-  if (NAMED[code]) return NAMED[code]
-  if (/^[!-~]$/.test(key)) return key.toUpperCase()
-  // Another alphabet is switched on: fall back to what is printed on most keyboards.
-  return code.replace(/^(Key|Digit|Numpad)/, '').toUpperCase().slice(0, 6)
+  const small = key.toLowerCase()
+  const known = NAMED[code] ?? SPOKEN[small]
+  if (known) return known
+  // Letters with something on top lose it: they have to fit into the alphabet of the code that people take home.
+  const plain = key.length === 1 ? small.normalize('NFD').charAt(0) : ''
+  if (/^[!-~]$/.test(plain)) return plain.toUpperCase()
+  return PRINTED[code] ?? code.replace(/^(Key|Digit|Numpad)/, '').toUpperCase().slice(0, 6)
 }
 
 /** Passes everything on once: no press without a release, no release without a press. */

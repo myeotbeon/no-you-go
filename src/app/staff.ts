@@ -113,11 +113,18 @@ export class Staff {
     const troubles = el('dd')
     const home = el('input', { type: 'text', inputMode: 'url', value: this.#backstage.home, placeholder: 'https://', ariaLabel: 'Address of this game on the web', spellcheck: false })
     const code = el('span')
-    const sayCode = (): void => void (code.textContent = this.#backstage.home ? ' Every result has a code for telephones that opens this page.' : ' Results have no code yet. Put no-you-go.html on the web, and type its address here.')
+    const sayCode = (): void => {
+      code.className = ''
+      code.textContent = this.#backstage.home ? ' Every result has a code for telephones that opens this page.' : ' Results have no code yet. Put no-you-go.html on the web, and type its address here.'
+    }
     sayCode()
     home.onchange = () => {
       const address = addressOf(home.value)
-      if (address === null) return void (code.textContent = ' That is not an address with https.')
+      if (address === null) {
+        code.className = 'bad'
+        code.textContent = ' That is not an address with https.'
+        return
+      }
       this.#backstage.home = address
       home.value = this.#backstage.home
       sayCode()
