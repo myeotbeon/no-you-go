@@ -285,6 +285,29 @@ describe('The memory of a session', () => {
     expect(JSON.stringify(entry.take).length).toBeLessThan(6000)
   })
 
+  it('plays again to the same height when somebody has walked off in the middle and come back', async () => {
+    let left = 0
+    for (let i = 0; i < 8; i++) {
+      const t = await table(`phone call ${i}`)
+      const bots = KEYS.slice(0, 3).map((key, k) => new Bot(key, { lag: 250 + 70 * k, rude: 0.4 }, `${i}`))
+      const call = bots[i % 3] as Bot
+      t.run(500)
+      bots[0]?.start(t.show, t.now())
+      t.until('play', bots)
+      t.run(2000 + 900 * i, bots)
+      // Half of them leave with a finger still on the key.
+      if (i % 2 === 0) t.show.release(call.button.id, t.now())
+      t.run(26_000, bots.filter((bot) => bot !== call))
+      t.until('result', bots)
+      const { take, height } = t.booth.book.today.at(-1) as Entry
+      if (take.presses.some(([, , what]) => what === -1)) left++
+      const again = new Replay(JSON.parse(JSON.stringify(take)) as Entry['take'], NINE, newScript(VOICES))
+      again.advance(200_000)
+      expect(again.channel.height).toBe(height)
+    }
+    expect(left).toBeGreaterThan(3)
+  })
+
   it('knows its place among its own kind', async () => {
     const { booth } = await table()
     const { entry } = await session(1)

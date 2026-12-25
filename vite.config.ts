@@ -14,5 +14,5 @@ export default defineConfig({
   plugins: [viteSingleFile()],
   build: { target: 'chrome130', chunkSizeWarningLimit: 2000 },
   // Some of the tests play whole evenings. A slow laptop may take its time.
-  test: { testTimeout: 60_000 },
+  test: { testTimeout: 60_000, coverage: { include: ['src/**/*.ts'] } },
 })
