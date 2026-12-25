@@ -30,6 +30,9 @@ export async function openHome(app: Scope, digits: string): Promise<void> {
     return void app.frame((now) => drawSorry(glass.pen, leaf, sorry, now))
   }
 
+  // Whoever has tapped to hear it wants to hear it, even if their telephone is not supposed to ring.
+  const { audioSession } = navigator as { audioSession?: { type: string } }
+  if (audioSession) audioSession.type = 'playback'
   const audio = new AudioContext({ latencyHint: 'interactive' })
   /** seconds of audio time at the beginning of the minute */
   let zero = 0
@@ -68,6 +71,10 @@ export async function openHome(app: Scope, digits: string): Promise<void> {
     rerun.going = first || rerun.over || !rerun.going
     if (first || rerun.over) wind(0)
     else if (!rerun.going) speaker.silence(rerun.t)
+  })
+  // Not every browser takes a finger that is lifted for permission. A click is enough for all of them.
+  app.listen(glass.canvas, 'click', () => {
+    if (audio.state !== 'running') void audio.resume().then(sync)
   })
   // Nobody wants to hear it from inside their pocket.
   app.listen(document, 'visibilitychange', () => {

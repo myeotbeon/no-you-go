@@ -1,4 +1,4 @@
-200 sessions each
+Simulated squads, not people. 200 sessions each.
 table                cloud (10-90%)  9.0  | own heard/dealt | presses, idle s | crossed afterYou mutes | clear/crossed/quiet % | sec (max) | lift per wave
 the four, one mute    4.41 (4.1-4.7)   0% |   0.0 / 23.0 |   0.0   2.3 |   1.2   0.0   0.0 |  29   1  69 |  66  75 | .33 .50 .59 .59 .50 .50 .50 .43 .47
 alone: first try      6.73 (6.0-7.4)   0% |  16.0 / 23.0 |  20.5   3.3 |   9.3   1.4   0.0 |  52   9  39 |  66  76 | .97 .80 .84 .79 .73 .74 .70 .59 .58

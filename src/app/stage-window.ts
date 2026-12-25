@@ -14,10 +14,11 @@ import { Glass, stayAwake, staysFull } from './glass.ts'
 import { Staff } from './staff.ts'
 
 declare const __HOME__: string
-/** Where a visitor can open this same file later: the address it came from, or the one it was built for. */
-const HOME = location.protocol === 'https:' ? location.origin + location.pathname : typeof __HOME__ === 'string' ? __HOME__ : ''
 const VOLUME = 'no-you-go volume'
 const WIPED = 'no-you-go new board'
+const HOME = 'no-you-go home'
+/** Where a visitor can open this same file later: where the staff say, where it came from, or where it was built for. */
+const homeNow = (): string => localStorage.getItem(HOME) ?? (location.protocol === 'https:' ? location.origin + location.pathname : __HOME__)
 
 /** The window people play in. */
 export async function openStage(app: Scope): Promise<void> {
@@ -47,7 +48,9 @@ export async function openStage(app: Scope): Promise<void> {
     book: new Book(await Ledger.open('squads', isEntry), Date.now, { read: () => Number(localStorage.getItem(WIPED) ?? 0), write: (at) => localStorage.setItem(WIPED, String(at)) }),
     // Forty-eight bits: no two squads will ever share a minute, and it still fits into a code that a telephone can read.
     seed: () => crypto.randomUUID().slice(-12),
-    home: HOME || undefined,
+    get home() {
+      return homeNow() || undefined
+    },
   }
   const { ledger } = booth.book
   app.every(30_000, () => void ledger.flush())
@@ -77,6 +80,13 @@ export async function openStage(app: Scope): Promise<void> {
     set volume(level) {
       speaker.master = level
       localStorage.setItem(VOLUME, String(level))
+    },
+    get home() {
+      return homeNow()
+    },
+    set home(address) {
+      if (address) localStorage.setItem(HOME, address)
+      else localStorage.removeItem(HOME)
     },
     wall: () => performance.now() - wallAt < 3000,
     changed: () => lookout.tell(),

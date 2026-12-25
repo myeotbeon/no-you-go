@@ -3,6 +3,7 @@ import type { Meter } from '../kernel/meter.ts'
 import type { Book } from '../show/book.ts'
 import type { Button } from '../show/booth.ts'
 import { csv, summary } from '../show/daybook.ts'
+import { addressOf } from '../home/address.ts'
 import { fullScreen } from './glass.ts'
 import './staff.css'
 
@@ -12,6 +13,8 @@ export interface Backstage {
   /** running, or still waiting for the first touch */
   readonly sound: () => string
   volume: number
+  /** where this file can be opened on the web, or nothing */
+  home: string
   /** is the second screen there? */
   readonly wall: () => boolean
   /** things that went wrong and were put right again without anybody noticing */
@@ -108,6 +111,17 @@ export class Staff {
     const disk = el('dd')
     const keys = el('dd')
     const troubles = el('dd')
+    const home = el('input', { type: 'text', inputMode: 'url', value: this.#backstage.home, placeholder: 'https://', ariaLabel: 'Address of this game on the web', spellcheck: false })
+    const code = el('span')
+    const sayCode = (): void => void (code.textContent = this.#backstage.home ? ' Every result has a code for telephones that opens this page.' : ' Results have no code yet. Put no-you-go.html on the web, and type its address here.')
+    sayCode()
+    home.onchange = () => {
+      const address = addressOf(home.value)
+      if (address === null) return void (code.textContent = ' That is not an address with https.')
+      this.#backstage.home = address
+      home.value = this.#backstage.home
+      sayCode()
+    }
     const tell = (): void => {
       sound.textContent = `${this.#backstage.sound()} `
       picture.textContent = frames.count < 60 ? 'measuring' : `${(1000 / frames.quantile(0.5)).toFixed(0)} pictures a second; one in a hundred took longer than ${frames.quantile(0.99).toFixed(0)} ms`
@@ -154,6 +168,7 @@ export class Staff {
         ...line('Keyboard').map((node, i) => (i === 1 ? keys : node)),
         ...line('Picture').map((node, i) => (i === 1 ? picture : node)),
         ...line('Second screen').map((node, i) => (i === 1 ? wall : node)),
+        ...line('Take it home', home, code),
         ...line('Memory').map((node, i) => (i === 1 ? disk : node)),
         ...line('Trouble').map((node, i) => (i === 1 ? troubles : node)),
       ),

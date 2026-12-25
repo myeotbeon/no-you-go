@@ -12,6 +12,7 @@
 .staff button:hover{background:#ffe064}
 .staff button:focus-visible{outline:4px solid #2257f0;outline-offset:2px}
 .staff button.plain{background:#fffdf6}
+.staff input[type=text]{font:inherit;color:inherit;background:#fff;border:3px solid #17120f;border-radius:4px;padding:3px 8px;width:300px}
 .staff input[type=range]{width:220px;accent-color:#17120f;vertical-align:middle}
 .staff .hours{display:flex;align-items:flex-end;gap:6px;height:132px}
 .staff .hours div{flex:1;max-width:64px;text-align:center;font-size:14px}

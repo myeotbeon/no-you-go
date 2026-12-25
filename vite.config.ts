@@ -16,7 +16,8 @@ export default defineConfig({
     __HOME__: JSON.stringify(process.env.NO_YOU_GO_HOME ?? ''),
   },
   plugins: [viteSingleFile()],
-  build: { target: 'chrome130', chunkSizeWarningLimit: 2000 },
+  // The booth runs in Chrome or Edge. What somebody takes home is opened by whatever is on their telephone.
+  build: { target: ['chrome130', 'safari17', 'firefox128'], chunkSizeWarningLimit: 2000 },
   // Some of the tests play whole evenings. A slow laptop may take its time.
   test: { testTimeout: 60_000, coverage: { include: ['src/**/*.ts'] } },
 })

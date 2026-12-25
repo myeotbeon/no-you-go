@@ -64,6 +64,8 @@ export function listenToKeys(scope: Scope, hands: Hands): void {
   const grip = new Grip(hands)
   const letGo = (): void => grip.letGo(performance.now())
   scope.listen<KeyboardEvent>(window, 'keydown', (e) => {
+    // The one thing there is to type, behind the curtain.
+    if (e.target instanceof HTMLInputElement && e.target.type === 'text') return
     const dud = NOT_YOURS.test(e.code) || e.code === ''
     const tab = windowIs('browser')
     // A tab belongs to the browser as well, and its shortcuts stay what they are. A window of its own is the booth:

@@ -1,6 +1,6 @@
 # For the people behind the table
 
-Setting up takes about five minutes. You do not need the internet at any point.
+Allow ten minutes for setting up. The game never needs the internet.
 
 ## What you need
 
@@ -14,28 +14,38 @@ Setting up takes about five minutes. You do not need the internet at any point.
 ## Setting up
 
 1. Copy the folder `no-you-go` from the memory stick to the desktop.
-2. Double-click `start-booth.bat` (Windows) or run `start-booth.sh` (macOS, Linux). The game fills the screen. If nothing happens, open `no-you-go.html` in Chrome and press F11.
+2. Double-click `start-booth.bat` (Windows) or run `start-booth.sh` (macOS, Linux). The game fills the screen. If nothing happens, open `no-you-go.html` in Chrome and press F11. That works too, but it keeps a board of its own, so stay with one way all day.
 3. Right-click anywhere, or press Ctrl, Alt and S together. The staff panel opens.
 4. Hold down five keys, or all five buttons. If the panel says *Most at once: 5*, everything is fine. If not, try keys that are further apart, or another keyboard. A box of buttons that never gets past 1 pretends to be something else: switch it to keyboard mode.
 5. Press *Try it* and set the loudness.
 6. Press *Open the second screen*, drag the new window to the other screen and double-click it. It fills that screen, and the staff panel closes by itself.
 7. Click the game once, so that the keyboard talks to it.
 
+## Something to take home
+
+After every round there is a code on the screen. A telephone that is pointed at it opens the same game and plays that squad's minute again, with sound. Nothing is recorded or uploaded for this: the whole minute is in the code.
+
+The telephone needs a page to open, so somebody has to put `no-you-go.html` on the web once. Any place that shows it under an address with https will do, and nothing has to run there. Type that address into the staff panel, next to *Take it home*. If you opened the game from the web yourself, the address is already there. Without one there is simply no code, and everything else works.
+
+Use the very same file on the web and at the booth. A different version may have different rules, and then a minute would not come out the same. The page notices, and says so.
+
 ## Before the doors open
 
 - Pull the Windows, Ctrl, Alt, Shift and Esc keys and the row from F1 to F12 off the keyboard, or put tape over them. The game does not mind them, but Windows does. The staff panel still opens with the mouse.
-- Windows answers to Shift pressed five times, and to other keys held for a long time, with questions in the middle of the game. Switch that off in Settings, Accessibility, Keyboard: open sticky keys, filter keys and toggle keys one after the other, and turn off the shortcut of each.
+- Windows interrupts with a question when Shift is pressed five times, or when the right Shift key or Num Lock is held down. Switch that off in Settings, Accessibility, Keyboard: open sticky keys, filter keys and toggle keys one after the other, and turn off the shortcut of each.
 - Switch off sleep and notifications.
 
 ## During the day
 
-Nothing has to be done. A squad sits down, plays for about a minute, sees its result and leaves. The next squad can hold a key as soon as the result says so. If nobody does, the game goes back to the title after nineteen seconds. If a player walks away in the middle, a teammate takes over their chair. If all of them walk away, the game goes back to the title by itself.
+You do not have to do anything. A squad sits down, plays for about a minute, sings one last chord, sees its result and leaves. The next squad can hold a key as soon as the result says so. If nobody does, the game goes back to the title twenty-six seconds after the result came up. If a player walks away in the middle, a teammate takes over their chair. If all of them walk away, the game goes back to the title by itself.
 
-**Somebody asks how it works.** "Hold a key until the sentence is out. Then let go." The game explains the rest in ten seconds.
+**Somebody asks how it works.** "Hold a key until the sentence is out. Then let go." The game explains the rest in ten seconds. If two people try to talk at the same time, both have to start again, and that is the whole game.
 
-**Somebody hammers the key.** Nothing to do. The game mutes them and says why, a little longer every time.
+**Somebody hammers the key.** You do not have to do anything. The game mutes them and says why: for a second and a half at first, then twice as long each time, up to twelve seconds.
 
-**There is no sound.** A browser stays silent until the first key. After that, look at the staff panel.
+**There is no sound.** If you opened the file by hand, the browser stays silent until the first key. Otherwise look at the staff panel.
+
+**A telephone says that the rules have changed.** The file on the web is not the one at the booth. Put the same file in both places.
 
 **The game says that the keyboard is talking to another window.** Click the game once.
 

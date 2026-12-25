@@ -1,5 +1,6 @@
 import jsqr from 'jsqr'
 import { describe, expect, it } from 'vitest'
+import { addressOf } from '../src/home/address.ts'
 import { keep } from '../src/home/keepsake.ts'
 import { type Leaf, leafFor, momentAt } from '../src/home/leaf.ts'
 import { minute } from '../src/home/minute.ts'
@@ -162,5 +163,12 @@ describe('In somebody else\'s pocket', () => {
     expect(momentAt(leaf, rerun, leaf.w)).toBe(rerun.minute.ms)
     const [a, b] = [500, 700].map((x) => momentAt(leaf, rerun, x)) as [number, number]
     expect(b).toBeGreaterThan(a)
+  })
+
+  it('needs an address that a telephone can open', () => {
+    expect(addressOf('https://somewhere.example/no-you-go/')).toBe('https://somewhere.example/no-you-go/')
+    expect(addressOf(' somewhere.example/game.html#1234 ')).toBe('https://somewhere.example/game.html')
+    expect(addressOf('  ')).toBe('')
+    for (const no of ['http://somewhere.example/', 'file:///C:/no-you-go.html', 'the game', 'https://', 'localhost']) expect(addressOf(no)).toBeNull()
   })
 })
