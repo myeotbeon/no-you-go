@@ -12,7 +12,7 @@ At the very end comes the one moment in which talking at the same time is right.
 
 ## Play
 
-**[Play it in Chrome or Edge](https://myeotbeon.github.io/no-you-go/).** Hold any key.
+**[Play it in Chrome or Edge](https://myeotbeon.github.io/no-you-go/).** Hold any key. Or [watch the film](https://youtu.be/X3qmGCoQ25E) first (2:51).
 
 Or download [`no-you-go.html`](release/no-you-go/no-you-go.html), the same game in one file of 185 KB. It needs no network, no microphone and no account.
 
