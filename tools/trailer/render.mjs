@@ -23,7 +23,7 @@ await page.exposeFunction('save', async (name, base64) => {
     if (!encoder.stdin.write(bytes)) await new Promise((go) => encoder.stdin.once('drain', go))
   }
 })
-await page.goto(`http://127.0.0.1:${process.env.PORT ?? 5199}/tools/trailer/trailer.html?${what === 'film' ? `film&fps=${fps}&from=${from}&to=${to}&scale=${scale}` : 'sound'}`)
+await page.goto(`http://127.0.0.1:${process.env.PORT ?? 5199}/tools/trailer/trailer.html?${what === 'film' ? `film&fps=${fps}&from=${from}&to=${to}&scale=${scale}` : 'sound'}&home=${encodeURIComponent(process.env.NO_YOU_GO_HOME ?? '')}`)
 await Promise.race([page.waitForFunction(() => document.title === 'ready', null, { timeout: 0, polling: 200 }), failed])
 await browser.close()
 if (encoder) {

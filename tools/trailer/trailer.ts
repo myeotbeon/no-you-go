@@ -5,7 +5,7 @@ import { setFace } from '../../src/stage/bubble.ts'
 import face from '../../src/stage/caprasimo.woff2?inline'
 import { day } from '../day.ts'
 import { base64, pieces } from '../wav.ts'
-import { LIVE, type Log } from './booth-shot.ts'
+import { drawStrips, LIVE, type Log } from './booth-shot.ts'
 import './key.ts'
 import { lengths } from '../../src/sound/lines.ts'
 import { drawNarrator, visits } from './narrator.ts'
@@ -18,6 +18,7 @@ import { record } from './sound.ts'
  * The film about the game, drawn by the game.
  * ?t=12.5 is one frame, ?sheet=10&step=1 is nine of them from ten seconds on, one second apart, ?sound is all of it to listen to,
  * and ?film&fps=30&from=0&to=20 hands over every single frame. render.mjs asks for those.
+ * &home=https://... is where the code on the result screen leads to.
  */
 const q = new URLSearchParams(location.search)
 const FRAME = 1000 / 60
@@ -31,10 +32,11 @@ const nobody = new Book(await Ledger.open('nobody', isEntry, undefined))
 // The narrator's lines get their length when they are written down, so the script is read once before anybody asks how long a line is.
 const known: Record<string, number> = {}
 const live = await fetch(`${LIVE}/live.json`).then((r): Promise<Log> => r.json()).catch(() => undefined)
-const desk: Desk = { get lengths() { return Object.assign(known, lengths()) }, ears: () => DEAF, book, live }
+const desk: Desk = { get lengths() { return Object.assign(known, lengths()) }, ears: () => DEAF, book, live, home: q.get('home') || 'https://no-you-go.example/' }
 const reel = new Reel()
 write(reel, desk, nobody)
 const said = visits(reel.lines)
+const { strips } = reel
 
 let shot: Shot | undefined
 let cut = reel.cuts[0]
@@ -53,7 +55,8 @@ function to(t: number): void {
 async function draw(pen: CanvasRenderingContext2D): Promise<void> {
   await shot?.ready?.()
   shot?.draw(pen, now)
-  drawNarrator(pen, now, said, 900)
+  drawStrips(pen, now, strips)
+  drawNarrator(pen, now, said)
 }
 
 /** The figures are only painted again every few pictures, so a single picture needs a few before it. */

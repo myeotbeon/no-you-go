@@ -27,6 +27,8 @@ export interface Desk {
   readonly book: Book
   /** what live.ts has filmed, if it has */
   readonly live: Log | undefined
+  /** where the game can be opened by somebody who has only seen the film */
+  readonly home: string
 }
 
 const FRAME = 1000 / 60
@@ -70,6 +72,8 @@ export class Game implements Shot {
   readonly #cut: Cut
   readonly #keyboard: boolean
   readonly #down = new Map<string, number>()
+  /** 0 the keyboard is there, 1 it is out of the picture: nobody presses anything while they read what they got */
+  #gone = 0
   /** what time it was in the session when the shot began */
   readonly #zero: number
   #now = 0
@@ -80,7 +84,7 @@ export class Game implements Shot {
     let ears: Ears | undefined
     if (!strips) this.#stage.tell = () => {}
     this.#show = new Watched({
-      stage: this.#stage, book: desk.book, lengths: desk.lengths, seed: () => String(seeds.next()),
+      stage: this.#stage, book: desk.book, lengths: desk.lengths, seed: () => String(seeds.next()), home: desk.home,
       ears: {
         hear: (m, channel, who) => ears?.hear(m, channel, who),
         cue: (cue, t, height) => ears?.cue(cue, t, height),
@@ -110,6 +114,7 @@ export class Game implements Shot {
   #step(): void {
     this.#now += FRAME
     frame(this.#show, this.#stage, this.#bots, this.#now, FRAME)
+    this.#gone = Math.min(1, Math.max(0, this.#gone + (this.#show.scene.name === 'result' ? FRAME : -FRAME) / 380))
     for (const { id } of KEYS) {
       const before = this.#down.get(id) ?? 0
       this.#down.set(id, Math.min(1, Math.max(0, before + (this.#show.held.has(id) ? 0.34 : -0.22))))
@@ -128,13 +133,13 @@ export class Game implements Shot {
   draw(ctx: CanvasRenderingContext2D): void {
     // Standing still is not the same as being a photograph: the ink goes on breathing.
     this.#show.draw(ctx, this.#now, boil(this.#film))
-    if (!this.#keyboard) return
+    if (!this.#keyboard || this.#gone === 1) return
     const arms = this.#stage.chairs.flatMap((chair, seat): Arm[] => {
       if (!chair?.person) return []
       const key = KEYS.find((k) => k.label === chair.key) ?? (KEYS[0] as Button)
       return [{ id: key.id, label: key.label, colour: ART[chair.who].colour, down: this.#down.get(key.id) ?? 0, here: 1, from: [(seat - 2) * 3, 6.4] }]
     })
-    drawKeyboard(ctx, 1292, 812, 36, arms, boil(this.#film))
+    drawKeyboard(ctx, 1292, 812 + 460 * ease(this.#gone), 36, arms, boil(this.#film))
   }
 }
 
@@ -158,10 +163,10 @@ export class Studio implements Shot {
   readonly #offset: number
   readonly #acts: Act[]
   /** the small print at the very bottom, and when it comes */
-  readonly #credit: { text: string; at: number } | undefined
+  readonly #credit: { lines: readonly string[]; at: number } | undefined
   #now = 0
 
-  constructor(desk: Desk, cut: Cut, others: readonly [Name, Name, Name, Name], says: Says, acts: readonly Act[], { height = 0, credit }: { height?: number; credit?: { text: string; at: number } } = {}) {
+  constructor(desk: Desk, cut: Cut, others: readonly [Name, Name, Name, Name], says: Says, acts: readonly Act[], { height = 0, credit }: { height?: number; credit?: { lines: readonly string[]; at: number } } = {}) {
     this.#credit = credit
     this.#desk = desk
     this.#offset = cut.from
@@ -207,7 +212,7 @@ export class Studio implements Shot {
 
   draw(ctx: CanvasRenderingContext2D): void {
     this.stage.draw(ctx, this.#now, this.channel)
-    if (this.#credit && this.#now >= this.#credit.at) note(ctx, this.#credit.text, 960, 1052)
+    if (this.#credit && this.#now >= this.#credit.at) this.#credit.lines.forEach((text, i, { length }) => note(ctx, text, 920, 1052 - 42 * (length - 1 - i)))
   }
 }
 

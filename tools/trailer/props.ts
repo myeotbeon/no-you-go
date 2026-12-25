@@ -80,7 +80,7 @@ export function drawKeyboard(ctx: CanvasRenderingContext2D, left: number, top: n
         ctx.fillStyle = INK
         // On a wide key there is room for the name and the hand next to each other.
         const wide = units > 2
-        ctx.fillText(arm.label, x + units * u * (wide ? 0.32 : 0.5), top + (r + 0.48) * u + d)
+        ctx.fillText(arm.label, x + units * u * (wide ? 0.36 : 0.5), top + (r + 0.48) * u + d)
         at.set(arm.id, [x + units * u * (wide ? 0.76 : 0.5), top + (r + 0.5) * u])
       }
       x += units * u

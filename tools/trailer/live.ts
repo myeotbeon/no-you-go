@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { closeSync, openSync, writeFileSync, writeSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { Ledger } from '../../src/kernel/ledger.ts'
+import { type Rng, rng } from '../../src/kernel/rng.ts'
 import { type Button, DEAF } from '../../src/show/booth.ts'
 import { Book, isEntry } from '../../src/show/book.ts'
 import { Show } from '../../src/show/show.ts'
@@ -11,11 +12,11 @@ import { openBooth, wait } from '../booth.ts'
 import { Bot, KEYS } from '../bot.ts'
 
 /**
- * node tools/trailer/live.ts <folder> [seed] [people] — the built file in two real windows, in real time, with the network switched off,
+ * node tools/trailer/live.ts <folder> [seed] [people] [plan] — the built file in two real windows, in real time, with the network switched off,
  * and both of them recorded by the browser while they run. The keys are pressed by a script: the one thing in there that is not real is the fingers.
- * Needs ffmpeg: set FFMPEG when it is not on the path.
+ * Needs ffmpeg: set FFMPEG when it is not on the path. With "plan" at the end it only says what is going to happen, and what becomes of it if the fingers are a little late.
  */
-const [folder = '.', seed = 'live', many = '5'] = process.argv.slice(2)
+const [folder = '.', seed = 'live 18', many = '5', only = ''] = process.argv.slice(2)
 const FRAME = 1000 / 60
 /** So long has the title been up when the first of them holds a key, ms. The others sit down one after the other. */
 const EMPTY = 6400
@@ -24,19 +25,25 @@ const APART = 620
 const READ = 8000
 const NEXT = [0, 2, 3]
 
-interface Press { at: number; key: string; down: boolean }
-interface Squad { from: number; who: Record<string, string> }
-/** all times in ms since the first key */
-interface Plan { keys: Press[]; squads: Squad[]; over: number }
+/** What the dice of both windows show, one throw after the other. */
+const thrown = ((r) => Array.from({ length: 60 }, () => Array.from({ length: 6 }, () => Math.floor(256 * r.next()))))(rng(seed))
+const hex = (bytes: readonly number[]): string => bytes.map((byte) => byte.toString(16).padStart(2, '0')).join('')
 
-/**
- * Plays it all in advance, to find out which key has to go down when. The same seed asks the same things of the same people,
- * as long as it has been asked as often: so here, too, there is a title, a demo, and the title for the second time.
- */
-async function plan(): Promise<Plan> {
+interface Press { at: number; key: string; down: boolean }
+interface Squad { from: number; height: number; who: Record<string, string> }
+/** all times in ms since the first key */
+interface Plan { keys: Press[]; squads: Squad[]; scenes: { at: number; name: string }[]; over: number }
+
+/** The booth as it is going to be. The same seed asks the same things of the same people, as long as it has been asked as often: so here, too, there is a title, a demo, and the title for the second time. */
+async function rehearsal(): Promise<{ stage: Stage; book: Book; seed: () => string }> {
   let n = 0
+  return { stage: new Stage(), book: new Book(await Ledger.open('plan', isEntry, null)), seed: () => hex(thrown[n++] as number[]) }
+}
+
+/** Plays it all in advance, to find out which key has to go down when. */
+async function plan(): Promise<Plan> {
   let start = Infinity
-  const stage = new Stage()
+  const { stage, book, seed: deal } = await rehearsal()
   const keys: Press[] = []
   class Watched extends Show {
     override press(...[button, at]: Parameters<Show['press']>): void {
@@ -48,12 +55,13 @@ async function plan(): Promise<Plan> {
       super.release(id, at)
     }
   }
-  const show = new Watched({ stage, ears: DEAF, lengths: lengths(), book: new Book(await Ledger.open('plan', isEntry, undefined)), seed: () => `${seed} ${n++}` }, 0)
+  const show = new Watched({ stage, ears: DEAF, lengths: lengths(), book, seed: deal }, 0)
   const visitors = (which: readonly number[], of: string): Bot[] => which.map((k, i) => new Bot(KEYS[k] as Button, { lag: 260 + 60 * i, rude: 0.25, stubborn: [300, 1300] }, of))
-  const sitting = (from: number): Squad => ({ from, who: Object.fromEntries(stage.chairs.flatMap((chair) => (chair?.person ? [[KEYS.find((k) => k.label === chair.key)?.id.slice(4), chair.who]] : []))) })
+  const sitting = (from: number): Squad => ({ from, height: book.today.at(-1)?.height ?? 0, who: Object.fromEntries(stage.chairs.flatMap((chair) => (chair?.person ? [[KEYS.find((k) => k.label === chair.key)?.id.slice(4), chair.who]] : []))) })
   const first = visitors([...KEYS.keys()].slice(0, Number(many)), seed)
   const second = visitors(NEXT, `${seed}, the next ones`)
   const squads: Squad[] = []
+  const scenes: Plan['scenes'] = []
   let over = Infinity
   let joined = 0
   let scene = ''
@@ -62,6 +70,7 @@ async function plan(): Promise<Plan> {
     if (name !== scene) {
       scene = name
       if (name === 'title' && now > 5000) start = now + EMPTY
+      if (start < Infinity) scenes.push({ at: now - start, name })
       if (name === 'join') joined = now
       if (name === 'result') {
         over = now
@@ -76,10 +85,39 @@ async function plan(): Promise<Plan> {
     show.tick(now)
   }
   squads.push(sitting(over + READ - start))
-  return { keys, squads, over: over - start }
+  return { keys, squads, scenes, over: over - start }
 }
 
-const { keys, squads, over } = await plan()
+/** A busy computer presses every key a few milliseconds late. How high does the same squad get then? */
+async function late({ keys, over }: Plan, by: number, r: Rng): Promise<number> {
+  const { stage, book, seed: deal } = await rehearsal()
+  const show = new Show({ stage, ears: DEAF, lengths: lengths(), book, seed: deal }, 0)
+  const waiting = keys.map((key) => ({ ...key, at: key.at + r.between(0, by) })).sort((x, y) => x.at - y.at)
+  let start = Infinity
+  let { name } = show.scene
+  for (let now = FRAME; now < Math.min(start, 60_000) + over + 5000; now += FRAME) {
+    if (start === Infinity && name === 'demo' && show.scene.name === 'title') start = now + EMPTY
+    ;({ name } = show.scene)
+    while (waiting[0] && start + waiting[0].at <= now) {
+      const { at, key, down } = waiting.shift() as Press
+      const button = KEYS.find(({ id }) => id === `key:${key}`) as Button
+      if (down) show.press(button, start + at)
+      else show.release(button.id, start + at)
+    }
+    show.tick(now)
+  }
+  return book.today[0]?.height ?? 0
+}
+
+const script = await plan()
+const { keys, squads, scenes, over } = script
+if (only === 'plan') {
+  const r = rng('fingers')
+  const heights: number[] = []
+  for (let i = 0; i < 12; i++) heights.push(await late(script, i < 6 ? 12 : 30, r))
+  console.log(`${seed}: over after ${(over / 1000).toFixed(1)} s, the next ones sit down at ${((squads[1]?.from ?? 0) / 1000).toFixed(1)} s. ${squads[0]?.height.toFixed(1)} ${Object.values(squads[0]?.who ?? {}).join(' ')}, with late fingers ${heights.map((height) => height.toFixed(1)).join(' ')}`)
+  process.exit(0)
+}
 const { browser, stage, wall, problems } = await openBooth(`
   // The stage tells the second screen which scene it is in, so anybody who listens in knows, too.
   new BroadcastChannel('no-you-go').onmessage = ({ data }) => {
@@ -87,8 +125,8 @@ const { browser, stage, wall, problems } = await openBooth(`
     if (data.state.scene === 'title' && window.scene === 'demo') window.titleAt = performance.timeOrigin + performance.now()
     window.scene = data.state.scene
   }
-  let n = 0
-  crypto.randomUUID = () => ${JSON.stringify(seed)} + ' ' + n++
+  const thrown = ${JSON.stringify(thrown)}
+  crypto.getRandomValues = (bytes) => (bytes.set(thrown.shift()), bytes)
   const connect = AudioNode.prototype.connect
   AudioNode.prototype.connect = function (to, ...rest) {
     if (to instanceof AudioDestinationNode && !(this.context instanceof OfflineAudioContext)) {
@@ -132,8 +170,10 @@ const titleAt = (await stage.evaluate('window.titleAt')) as number
 console.log(a.type, `| began ${(a.started - titleAt).toFixed(0)} and ${(b.started - titleAt).toFixed(0)} ms after the title came up`)
 const zero = titleAt + EMPTY - Date.now() + performance.now()
 for (const { at, key, down } of keys) {
+  // An alarm clock is up to 16 ms late here. That is enough for another round.
   const left = zero + at - performance.now()
-  if (left > 1) await wait(left)
+  if (left > 24) await wait(left - 20)
+  while (performance.now() < zero + at) await new Promise(setImmediate)
   void (down ? stage.keyboard.down(key) : stage.keyboard.up(key))
 }
 await wait(1500)
@@ -146,7 +186,7 @@ const save = async (page: Page, name: string): Promise<void> => {
 await Promise.all([save(stage, 'raw_stage'), save(wall, 'raw_wall')])
 // Milliseconds since the stage began to record, for every key.
 const began = zero - performance.now() + Date.now() - a.started
-writeFileSync(`${folder}/live.json`, JSON.stringify({ wall: b.started - a.started, over: Math.round(over + began), squads: squads.map((s, i) => ({ ...s, from: i && Math.round(s.from + began) })), keys: keys.map((k) => ({ ...k, at: Math.round(k.at + began) })) }))
+writeFileSync(`${folder}/live.json`, JSON.stringify({ wall: b.started - a.started, over: Math.round(over + began), scenes: scenes.map((s) => ({ ...s, at: Math.round(s.at + began) })), squads: squads.map((s, i) => ({ ...s, from: i && Math.round(s.from + began) })), keys: keys.map((k) => ({ ...k, at: Math.round(k.at + began) })) }))
 await browser.close()
 // The film asks for one picture after the other, so there has to be a whole one every few frames.
 const ffmpeg = (...args: string[]): Buffer => execFileSync(process.env.FFMPEG ?? 'ffmpeg', ['-y', '-loglevel', 'error', ...args])

@@ -21,11 +21,28 @@ export interface Tape {
   ms: number
 }
 
+/** The lower corner in which the narrator turns up, and how wide its bubble may get there. */
+export interface Corner {
+  side: 'left' | 'right'
+  room: number
+}
+
 export interface Line {
   text: string
   at: number
   ms: number
   mood: Mood
+  corner: Corner
+}
+
+/** Something to read, on a piece of paper that is stuck onto the picture. */
+export interface Strip {
+  text: string
+  at: number
+  ms: number
+  x: number
+  y: number
+  yellow: boolean
 }
 
 /** One shot in the cutting room: what happens in it, written down one thing after the other. */
@@ -36,7 +53,9 @@ export class Cut {
   readonly lines: Line[] = []
   /** the game holds its breath while the narrator explains it: there is only one channel */
   readonly stops: { at: number; ms: number }[] = []
+  readonly strips: Strip[] = []
   now: number
+  #corner: Corner = { side: 'left', room: 900 }
 
   constructor(from: number, make: (cut: Cut) => Shot) {
     this.from = this.now = from
@@ -58,10 +77,22 @@ export class Cut {
     return this
   }
 
+  /** From here on the narrator looks in from this side. */
+  corner(side: Corner['side'], room = 900): this {
+    this.#corner = { side, room }
+    return this
+  }
+
+  /** A strip of paper, from now on. Nothing waits for it. */
+  strip(text: string, ms: number, x = 58, y = 82, yellow = false): this {
+    this.strips.push({ text, at: this.now, ms, x, y, yellow })
+    return this
+  }
+
   /** The narrator, over the picture. The next thing waits until it is out. */
   say(text: string, after = 200, mood: Mood = {}): this {
     const ms = howLong(text, THROATS[KEY], mood)
-    this.lines.push({ text, at: this.now, ms, mood })
+    this.lines.push({ text, at: this.now, ms, mood, corner: this.#corner })
     this.now += ms + after
     return this
   }
@@ -101,5 +132,9 @@ export class Reel {
 
   get lines(): Line[] {
     return this.cuts.flatMap((cut) => cut.lines)
+  }
+
+  get strips(): Strip[] {
+    return this.cuts.flatMap((cut) => cut.strips)
   }
 }

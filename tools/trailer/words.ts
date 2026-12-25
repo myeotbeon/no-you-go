@@ -17,7 +17,9 @@ turn T ER1 N|turns T ER1 N Z|voice V OY1 S|voices V OY1 S IH Z|whole HH OW1 L|wh
 say S EY1|says S EH1 Z|see S IY1|want W AA1 N T|louder L AW1 D ER|hands HH AE1 N D Z|learn L ER1 N|minutes M IH1 N AX T S|nine N AY1 N|made M EY1 D|computed K AX M P Y UW1 T IH D
 recorded R IH K AO1 R D IH D|recordings R IH K AO1 R D IH NG Z|everything EH1 V R IY TH IH NG|again AX G EH1 N|or AO R|by B AY|has HH AE Z|have HH AE V|its IH T S|them DH EH M
 over OW1 V ER|gone G AO1 N|both B OW1 TH|neither N IY1 DH ER|either IY1 DH ER|somewhere S AH1 M W EH R|higher HH AY1 ER|up AH1 P|goes G OW1 Z|first F ER1 S T|lets L EH1 T S|before B IH F AO1 R|between B IH T W IY1 N
-burns B ER1 N Z|counts K AW1 N T S|double D AH1 B AX L|trick T R IH1 K|tells T EH1 L Z|went W EH1 N T|screens S K R IY1 N Z|later L EY1 T ER|best B EH1 S T|microphone M AY1 K R AX F OW N|half HH AE1 F|empty EH1 M P T IY|chairs CH EH1 R Z|chair CH EH1 R`
+burns B ER1 N Z|counts K AW1 N T S|double D AH1 B AX L|trick T R IH1 K|tells T EH1 L Z|went W EH1 N T|screens S K R IY1 N Z|later L EY1 T ER|best B EH1 S T|microphone M AY1 K R AX F OW N|half HH AE1 F|empty EH1 M P T IY|chairs CH EH1 R Z|chair CH EH1 R
+train T R EY1 N|aim EY1 M|takes T EY1 K S|match M AE1 CH|call K AO1 L|needed N IY1 D AX D|talks T AO1 K S|listens L IH1 S AX N Z|purpose P ER1 P AX S|tutorial T UW T AO1 R IY AX L|beat B IY1 T|others AH1 DH ER Z
+pictures P IH1 K CH ER Z|agent EY1 JH AX N T|writes R AY1 T S|editor EH1 D IH T ER|word W ER1 D|told T OW1 L D|link L IH1 NG K|last L AE1 S T|recording R IH K AO1 R D IH NG`
 
 for (const entry of SPELLED.trim().split(/[|\n]/)) {
   const [word, ...sounds] = entry.trim().split(' ')
