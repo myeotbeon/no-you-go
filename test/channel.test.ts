@@ -223,7 +223,7 @@ describe('the computer teammates', () => {
         while (next < presses.length && (presses[next] as number) <= t) {
           const at = presses[next++] as number
           c.down(4, at)
-          c.up(4, at + 0)
+          c.up(4, at)
         }
         all.push(...c.advance(t))
       }

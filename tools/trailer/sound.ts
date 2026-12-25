@@ -60,19 +60,3 @@ function narrate(ctx: OfflineAudioContext, reel: Reel): void {
     source.start(at / 1000)
   }
 }
-
-/** 16 bits, left and right in turns, as text, piece by piece. */
-export function* pieces(tape: AudioBuffer): Generator<string> {
-  const [left, right] = [tape.getChannelData(0), tape.getChannelData(1)]
-  const pcm = new Int16Array(left.length * 2)
-  for (let i = 0; i < left.length; i++) {
-    pcm[2 * i] = Math.max(-1, Math.min(1, left[i] as number)) * 32767
-    pcm[2 * i + 1] = Math.max(-1, Math.min(1, right[i] as number)) * 32767
-  }
-  const bytes = new Uint8Array(pcm.buffer)
-  for (let i = 0; i < bytes.length; i += 3_000_000) {
-    const letters: string[] = []
-    for (let k = i; k < Math.min(bytes.length, i + 3_000_000); k += 8190) letters.push(String.fromCharCode(...bytes.subarray(k, Math.min(bytes.length, i + 3_000_000, k + 8190))))
-    yield btoa(letters.join(''))
-  }
-}

@@ -31,12 +31,12 @@ const EDGE = 1772
 
 /** Something that overshoots a little on the way, like everything drawn by hand. */
 class Spring {
-  x: number
+  value: number
   v = 0
   readonly #k: number
   readonly #d: number
   constructor(x = 0, k = 420, d = 26) {
-    this.x = x
+    this.value = x
     this.#k = k
     this.#d = d
   }
@@ -44,10 +44,10 @@ class Spring {
     // Small steps: a slow frame must not turn a spring into an explosion.
     for (let left = Math.min(dt, 0.1); left > 0; left -= 0.008) {
       const h = Math.min(0.008, left)
-      this.v += ((target - this.x) * this.#k - this.v * this.#d) * h
-      this.x += this.v * h
+      this.v += ((target - this.value) * this.#k - this.v * this.#d) * h
+      this.value += this.v * h
     }
-    return this.x
+    return this.value
   }
 }
 
@@ -202,7 +202,7 @@ export class Stage {
   sit(seat: Seat, chair: Chair | null): void {
     if (this.chairs[seat]?.who !== chair?.who) {
       const b = this.#body(seat)
-      b.seated.x = b.seated.v = 0
+      b.seated.value = b.seated.v = 0
       b.face = null
     }
     this.chairs[seat] = chair
@@ -272,9 +272,9 @@ export class Stage {
         const span = this.#spanOf(m.seat, channel)
         const x = this.#x[m.seat] as number
         // It grows where its tail is going to be, not across the eyes.
-        b.left.x = b.right.x = Math.max(span.left, x - 168)
-        b.top.x = b.bottom.x = span.bottom
-        b.grow.x = 0.2
+        b.left.value = b.right.value = Math.max(span.left, x - 168)
+        b.top.value = b.bottom.value = span.bottom
+        b.grow.value = 0.2
         this.#speaker = m.seat
         return
       }
@@ -304,7 +304,7 @@ export class Stage {
         const b = this.#body(m.seat)
         this.#feel(m.seat, 'smile', m.at + 800)
         this.heard++
-        this.#flyers.push({ text: textOf(m.call.line), from: { left: b.left.x, right: b.right.x, top: b.top.x, bottom: b.bottom.x }, slot: this.#pile.length + this.#flyers.length, bornAt: m.at, urgent: m.call.urgent, seed: m.call.id })
+        this.#flyers.push({ text: textOf(m.call.line), from: { left: b.left.value, right: b.right.value, top: b.top.value, bottom: b.bottom.value }, slot: this.#pile.length + this.#flyers.length, bornAt: m.at, urgent: m.call.urgent, seed: m.call.id })
         return
       }
       case 'lost': {
@@ -337,7 +337,7 @@ export class Stage {
         if (m.height > 8.999) this.#cheerUntil = m.at + 8000
         return
       default:
-        m satisfies never
+        return m satisfies never
     }
   }
 
@@ -452,27 +452,26 @@ export class Stage {
 
   /** How the picture goes on above and below, on a screen that is taller than it. */
   get around(): readonly [above: string, below: string] {
-    const height = this.#height.x
+    const height = this.#height.value
     const { base } = skyAt(height)
     // As long as they stand on the ground, there is a crowd down there.
     return [base, height < 0.15 ? INK : base]
   }
 
-  draw(ctx: CanvasRenderingContext2D, now: number, channel: Channel): void {
+  draw(ctx: CanvasRenderingContext2D, now: number, channel: Channel, take = boil(now)): void {
     this.#frame++
     if (easel.owner !== this) {
       easel.owner = this
       for (const b of this.#bodies) b.face = null
       for (const cel of [...easel.bubbles, easel.altimeter]) cel.wipe()
     }
-    const take = boil(now)
-    const height = this.#height.x
+    const height = this.#height.value
     drawSky(ctx, height, now, take, this.room === 0)
     ctx.save()
-    ctx.translate(0, this.#room.x)
+    ctx.translate(0, this.#room.value)
     if (this.#shake > 0.01) ctx.translate(10 * this.#shake * wobble(now / 23, 1), 8 * this.#shake * wobble(now / 19, 2))
     this.#drawGround(ctx, height, take)
-    const lift = this.#table.x
+    const lift = this.#table.value
     ctx.save()
     ctx.translate(0, lift)
     this.#drawPile(ctx, height, now)
@@ -487,7 +486,7 @@ export class Stage {
         ctx.restore()
         return [x, TABLE - 200]
       }
-      const under = (1 - b.seated.x) * 420
+      const under = (1 - b.seated.value) * 420
       ctx.save()
       if (under > 1) {
         ctx.beginPath()
@@ -518,7 +517,7 @@ export class Stage {
     const { base } = skyAt(height)
     const whole = (p: Puff): OffscreenCanvas => p.print.of('', (pen) => printPuff(pen, p))
     const lay = (p: Puff, sheet: OffscreenCanvas): void => {
-      const s = 0.7 + 0.3 * p.landed.x
+      const s = 0.7 + 0.3 * p.landed.value
       ctx.save()
       ctx.translate(p.x, p.y + 3 * wobble(now / 900, p.seed))
       ctx.scale(s, s)
@@ -535,8 +534,8 @@ export class Stage {
   #drawFigure(ctx: CanvasRenderingContext2D, who: Name, seat: Seat, now: number, take: number, channel: Channel): void {
     const b = this.#body(seat)
     const pose: Pose = {
-      open: to(Math.max(0, b.open.x), 0.06), mouth: b.mood, look: [to(b.lookX.x, 0.08), to(b.lookY.x, 0.08)], lid: to(Math.min(1, b.lid.x), 0.1), swell: to(b.swell.x, 0.04), lean: to(b.lean.x, 1),
-      hop: to(Math.max(-4, b.hop.x), 1), brow: to(b.brow.x, 0.1), cheer: to(Math.max(0, b.cheer.x), 0.04), stretch: to(0.012 * wobble(now / 700, seat * 9), 0.003),
+      open: to(Math.max(0, b.open.value), 0.06), mouth: b.mood, look: [to(b.lookX.value, 0.08), to(b.lookY.value, 0.08)], lid: to(Math.min(1, b.lid.value), 0.1), swell: to(b.swell.value, 0.04), lean: to(b.lean.value, 1),
+      hop: to(Math.max(-4, b.hop.value), 1), brow: to(b.brow.value, 0.1), cheer: to(Math.max(0, b.cheer.value), 0.04), stretch: to(0.012 * wobble(now / 700, seat * 9), 0.003),
     }
     // Whoever is doing something is drawn on threes, everybody else on eights, and hardly ever two in the same frame.
     const busy = channel.talking(seat) || b.inhaling || pose.open > 0 || pose.cheer > 0 || pose.lid > 0 || Math.abs(b.hop.v) > 20
@@ -565,10 +564,10 @@ export class Stage {
       // The mouth never stops moving. The tail only follows when it has to.
       if (Math.hypot(mx - b.aim[0], my - b.aim[1]) > 14) b.aim = [Math.round(mx), Math.round(my)]
       const buzz = talkers.length > 1 ? 5 * wobble(now / 31, seat) : 0
-      const span = { left: b.left.x, right: Math.max(b.left.x + 60, b.right.x), top: b.top.x, bottom: Math.max(b.top.x + 40, b.bottom.x) }
+      const span = { left: b.left.value, right: Math.max(b.left.value + 60, b.right.value), top: b.top.value, bottom: Math.max(b.top.value + 40, b.bottom.value) }
       const i = talkers.indexOf(seat)
-      const look: BubbleLook = { ...span, tail: [b.aim[0] - 40, b.aim[1] + 2], tailOut: 128, crushL: hurt(b.crushL.x), crushR: hurt(b.crushR.x), tearL: i, tearR: i + 1, urgent: call.urgent }
-      const shape = [span.left, span.right, span.top, span.bottom, ...b.aim, 40 * hurt(b.crushL.x), 40 * hurt(b.crushR.x), i, call.id].map(Math.round).join(' ')
+      const look: BubbleLook = { ...span, tail: [b.aim[0] - 40, b.aim[1] + 2], tailOut: 128, crushL: hurt(b.crushL.value), crushR: hurt(b.crushR.value), tearL: i, tearR: i + 1, urgent: call.urgent }
+      const shape = [span.left, span.right, span.top, span.bottom, ...b.aim, 40 * hurt(b.crushL.value), 40 * hurt(b.crushR.value), i, call.id].map(Math.round).join(' ')
       ctx.save()
       ctx.translate(0, buzz)
       // As long as it is still being blown up, a cel is not worth it.
@@ -576,8 +575,8 @@ export class Stage {
       else drawBubble(ctx, look, seat * 9 + 3, take)
       b.shape = shape
       const inset = call.urgent ? 0.66 : 0.74
-      const l = span.left + 70 * hurt(b.crushL.x)
-      const r = span.right - 70 * hurt(b.crushR.x)
+      const l = span.left + 70 * hurt(b.crushL.value)
+      const r = span.right - 70 * hurt(b.crushR.value)
       const others = talkers.filter((s) => s !== seat).map((s) => textOf(channel.hand(s)[0]?.line ?? '')).join(' ')
       const plain = this.title
       drawWords(ctx, { text: textOf(call.line), said: plain ? undefined : channel.said(seat), noise: talkers.length > 1 && !plain ? others : undefined, colour: call.urgent ? RED : INK, max: plain ? 230 : 88 },
@@ -589,9 +588,9 @@ export class Stage {
     for (let i = 0; i + 1 < talkers.length; i++) {
       const a = this.#body(talkers[i] as Seat)
       const c = this.#body(talkers[i + 1] as Seat)
-      const x = (a.right.x + c.left.x) / 2
+      const x = (a.right.value + c.left.value) / 2
       const punch = this.#punch ? Math.max(0, 1 - (now - this.#punch.at) / 260) : 0
-      drawImpact(ctx, x, Math.max(a.top.x, c.top.x) + 24, Math.min(a.bottom.x, c.bottom.x) - 24, punch, i + 3, take)
+      drawImpact(ctx, x, Math.max(a.top.value, c.top.value) + 24, Math.min(a.bottom.value, c.bottom.value) - 24, punch, i + 3, take)
     }
   }
 
@@ -625,7 +624,7 @@ export class Stage {
     const b = this.#body(seat)
     const hand = channel.hand(seat)
     const call = hand[0]
-    if (!call || channel.talking(seat) || b.card.x < 0.05) return
+    if (!call || channel.talking(seat) || b.card.value < 0.05) return
     const text = textOf(call.line)
     const size = chair.person ? 1.22 : 1
     const w = Math.min(268, 96 + text.length * 11.5) * size
@@ -634,10 +633,10 @@ export class Stage {
     const panic = Math.max(0, 1 - left / 1500)
     const shiver = call.urgent ? 4 + 5 * panic : 5 * panic
     const x = Math.max(w / 2 + 30, Math.min(EDGE - 22 - w / 2, this.#x[seat] as number)) + shiver * wobble(now / 28, seat)
-    const y = this.#cardY(seat) - (chair.person ? 6 : 0) - 10 * b.swell.x
+    const y = this.#cardY(seat) - (chair.person ? 6 : 0) - 10 * b.swell.value
     ctx.save()
     ctx.translate(x, y)
-    ctx.scale(b.card.x, b.card.x)
+    ctx.scale(b.card.value, b.card.value)
     ctx.rotate(0.02 * wobble(now / 800, seat * 3) + (call.urgent ? 0.03 * wobble(now / 40, seat) : 0))
     for (let i = Math.min(2, hand.length - 1); i >= 0; i--) {
       const red = (hand[i] as Call).urgent
@@ -675,9 +674,9 @@ export class Stage {
       drawKey(ctx, -w / 2 + kw / 2 - 26, -h / 2 - 16, kw, 44, key, channel.holding(seat) > 0, seat + 10, take, 28)
     }
     // breathing in: the words are already on their way out
-    if (b.swell.x > 0.06) {
+    if (b.swell.value > 0.06) {
       for (let k = 0; k < 3; k++) {
-        const up = Math.min(1, Math.max(0, b.swell.x * 3.4 - k))
+        const up = Math.min(1, Math.max(0, b.swell.value * 3.4 - k))
         if (up <= 0) continue
         const dot = circle((k - 1) * 30, h / 2 + 26, 9.5 * up)
         ctx.lineWidth = 11
@@ -839,7 +838,7 @@ export class Stage {
     const out = Math.min(1, Math.max(0, (b.until + 160 - now) / 160))
     const pop = inn < 1 ? 0.55 + 0.6 * inn - 0.15 * inn * inn : 1
     ctx.save()
-    ctx.translate(920, 905 + this.#room.x)
+    ctx.translate(920, 905 + this.#room.value)
     ctx.rotate(-0.018)
     ctx.scale(pop, pop * out)
     let size = 76

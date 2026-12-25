@@ -1,5 +1,6 @@
 import { FACE } from '../../src/stage/bubble.ts'
-import { brush, curve, fill, INK, type Line, type Node, PAPER, type Pt, trace, wobble } from '../../src/stage/ink.ts'
+import { HAND } from '../../src/stage/cast-art.ts'
+import { brush, curve, fill, halftone, INK, type Line, PAPER, type Pt, type Sheet, trace, wobble } from '../../src/stage/ink.ts'
 
 /** Widths of the keys, row by row, in units of one key. The ones we need have a name. */
 const ROWS: readonly (readonly (number | readonly [number, string])[])[] = [
@@ -25,7 +26,23 @@ export interface Arm {
   from: Pt
 }
 
-const HAND: readonly Node[] = [[-44, 2], [-45, -20], [-27, -43], [0, -49], [27, -43], [45, -20], [44, 2], [31, 13], [16, 7], [0, 14], [-16, 7], [-31, 13]]
+const sheets = new Map<string, Sheet>()
+/** Printed dots in one colour, smaller and smaller on their way down. */
+export const dots = (colour: string): Sheet => {
+  let s = sheets.get(colour)
+  if (!s) sheets.set(colour, (s = halftone(1100, 30, colour, 1.02)))
+  return s
+}
+
+/** The blue wall behind everything that is not the game. */
+export function backdrop(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#2257f0'
+  ctx.fillRect(0, 0, 1920, 1080)
+  ctx.save()
+  ctx.globalAlpha = 0.9
+  ctx.drawImage(dots('#1a35a8').canvas, 0, 0, 1920, 1080)
+  ctx.restore()
+}
 
 /** A keyboard seen from above, and everybody who is on it. `u` is the size of one key. */
 export function drawKeyboard(ctx: CanvasRenderingContext2D, left: number, top: number, u: number, arms: readonly Arm[], take: number): void {

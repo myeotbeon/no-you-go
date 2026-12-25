@@ -48,8 +48,9 @@ export class Show {
     this.#booth.stage.step(dt, now, this.#scene.channel)
   }
 
-  draw(ctx: CanvasRenderingContext2D, now: number): void {
-    this.#booth.stage.draw(ctx, now, this.#scene.channel)
+  /** @param take which of its three drawings the ink is on, if the clock should not decide */
+  draw(ctx: CanvasRenderingContext2D, now: number, take?: number): void {
+    this.#booth.stage.draw(ctx, now, this.#scene.channel, take)
     this.#scene.draw(ctx, now)
   }
 

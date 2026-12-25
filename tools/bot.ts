@@ -85,6 +85,13 @@ export class Bot {
   }
 }
 
+/** One frame of a show with robots at its keys. The first of them sits down after two seconds. */
+export function frame(show: Show, stage: Stage, bots: readonly Pick<Bot, 'start' | 'act'>[], now: number, ms: number): void {
+  if (now >= 2000 && now < 2000 + ms) bots[0]?.start(show, now)
+  if (now >= 2000) for (const bot of bots) bot.act(show, stage, now)
+  show.tick(now)
+}
+
 export const KEYS: readonly Button[] = [
   { id: 'key:Space', label: 'SPACE', x: 0.3 },
   { id: 'key:KeyQ', label: 'Q', x: 0.05 },

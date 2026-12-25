@@ -8,6 +8,7 @@ import { lengths } from '../../src/sound/lines.ts'
 import { Speaker } from '../../src/sound/speaker.ts'
 import { Stage } from '../../src/stage/stage.ts'
 import { Bot, KEYS } from '../bot.ts'
+import { base64, pieces } from '../wav.ts'
 
 /** A whole session as sound, faster than it takes to listen to it. ?people=1&seconds=100&seed=tape */
 const q = new URLSearchParams(location.search)
@@ -65,15 +66,8 @@ for (let step = 0; now < Infinity && step < 60 * seconds; step++) {
 }
 const began = performance.now()
 const tape = await ctx.startRendering()
-const [left, right] = [tape.getChannelData(0), tape.getChannelData(1)]
-const pcm = new Int16Array(left.length * 2)
-for (let i = 0; i < left.length; i++) {
-  pcm[2 * i] = Math.max(-1, Math.min(1, left[i] as number)) * 32767
-  pcm[2 * i + 1] = Math.max(-1, Math.min(1, right[i] as number)) * 32767
-}
 console.log(`rendered ${seconds} s in ${((performance.now() - began) / 1000).toFixed(1)} s`)
 declare const save: (name: string, base64: string) => Promise<void>
-const bytes = new Uint8Array(pcm.buffer)
-for (let i = 0; i < bytes.length; i += 3_000_000) await save('pcm', btoa(Array.from({ length: Math.ceil(Math.min(3_000_000, bytes.length - i) / 8190) }, (_, k) => String.fromCharCode(...bytes.subarray(i + k * 8190, Math.min(bytes.length, i + 3_000_000, i + (k + 1) * 8190)))).join('')))
-await save('log', btoa(unescape(encodeURIComponent(JSON.stringify(log)))))
+for (const piece of pieces(tape)) await save('pcm', piece)
+await save('log', base64(new TextEncoder().encode(JSON.stringify(log))))
 document.title = 'ready'

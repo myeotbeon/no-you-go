@@ -38,21 +38,23 @@ function inCommon<X>(a: readonly X[], b: readonly X[]): number {
 async function transcribe(model: string, sound: Uint8Array<ArrayBuffer>): Promise<string> {
   const key = process.env.OPENAI_API_KEY
   if (!key) throw new Error('OPENAI_API_KEY is not set')
+  const form = new FormData()
+  form.set('model', model)
+  form.set('language', 'en')
+  form.set('file', new Blob([sound], { type: 'audio/wav' }), 'line.wav')
+  let trouble: unknown
   for (let attempt = 0; attempt < 4; attempt++) {
-    const form = new FormData()
-    form.set('model', model)
-    form.set('language', 'en')
-    form.set('file', new Blob([sound], { type: 'audio/wav' }), 'line.wav')
-    try {
-      const answer = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form, signal: AbortSignal.timeout(25_000) })
-      if (answer.ok) return ((await answer.json()) as { text: string }).text
-      if (answer.status !== 429 && answer.status < 500) throw new Error(`${model}: ${answer.status}`)
-    } catch (error) {
-      if (attempt === 3) throw error
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)))
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1500 * attempt))
+    const answer = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form, signal: AbortSignal.timeout(25_000) })
+      .catch((error: unknown) => void (trouble = error))
+    if (answer?.ok) return ((await answer.json()) as { text: string }).text
+    if (!answer) continue
+    trouble = answer.status
+    // Too many questions at a time, or a bad minute over there, is worth another try. A wrong key stays wrong.
+    if (answer.status !== 429 && answer.status < 500) break
   }
-  return ''
+  // Never an empty answer: that would count as a line nobody understood.
+  throw new Error(`${model}: ${trouble}`)
 }
 
 export interface Heard extends Line {

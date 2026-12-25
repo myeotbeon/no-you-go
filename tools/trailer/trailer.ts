@@ -4,6 +4,7 @@ import { Book, isEntry } from '../../src/show/book.ts'
 import { setFace } from '../../src/stage/bubble.ts'
 import face from '../../src/stage/caprasimo.woff2?inline'
 import { day } from '../day.ts'
+import { base64, pieces } from '../wav.ts'
 import { LIVE, type Log } from './booth-shot.ts'
 import './key.ts'
 import { lengths } from '../../src/sound/lines.ts'
@@ -11,7 +12,7 @@ import { drawNarrator, visits } from './narrator.ts'
 import { Reel, type Shot } from './reel.ts'
 import { write } from './script.ts'
 import type { Desk } from './shots.ts'
-import { pieces, record } from './sound.ts'
+import { record } from './sound.ts'
 
 /**
  * The film about the game, drawn by the game.
@@ -85,7 +86,7 @@ if (q.has('sheet')) {
 } else if (q.has('sound')) {
   const tape = await record(reel, desk)
   for (const piece of pieces(tape)) await save('pcm', piece)
-  await save('script', btoa(unescape(encodeURIComponent(JSON.stringify({ cuts: reel.cuts.map(({ from, to, stops }) => ({ from, to, stops })), lines: reel.lines })))))
+  await save('script', base64(new TextEncoder().encode(JSON.stringify({ cuts: reel.cuts.map(({ from, to, stops }) => ({ from, to, stops })), lines: reel.lines }))))
 } else if (q.has('film')) {
   const fps = Number(q.get('fps') ?? 30)
   const scale = Number(q.get('scale') ?? 1)
@@ -97,10 +98,7 @@ if (q.has('sheet')) {
     to((i * 1000) / fps)
     await draw(ctx)
     const blob = await new Promise<Blob>((done) => canvas.toBlob((b) => done(b as Blob), 'image/jpeg', 0.96))
-    const bytes = new Uint8Array(await blob.arrayBuffer())
-    const letters: string[] = []
-    for (let k = 0; k < bytes.length; k += 8190) letters.push(String.fromCharCode(...bytes.subarray(k, k + 8190)))
-    await save('frame', btoa(letters.join('')))
+    await save('frame', base64(new Uint8Array(await blob.arrayBuffer())))
   }
 } else await still(Number(q.get('t') ?? 1) * 1000)
 document.title = 'ready'

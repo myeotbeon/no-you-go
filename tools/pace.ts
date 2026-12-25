@@ -9,7 +9,8 @@ import { Stage } from '../src/stage/stage.ts'
 import { Bot, KEYS } from './bot.ts'
 
 /** How long a squad occupies the booth, from its first key until the next squad could press one. */
-const VISITS = Number(process.argv[2] ?? 30)
+const VISITS = Number(process.argv[2] ?? 40)
+console.log(`Simulated squads, not people. ${VISITS} of every size.`)
 const voices = lengths()
 const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length
 for (const people of [1, 2, 3, 4, 5]) {

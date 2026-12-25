@@ -8,14 +8,14 @@ import type { Button, Ears } from '../../src/show/booth.ts'
 import { Show } from '../../src/show/show.ts'
 import { drawBubble, drawWords, FACE } from '../../src/stage/bubble.ts'
 import { ART, AT_REST, drawMate, type Pose } from '../../src/stage/cast-art.ts'
-import { boil, halftone, INK, PAPER, type Sheet, wobble } from '../../src/stage/ink.ts'
+import { boil, INK, PAPER, wobble } from '../../src/stage/ink.ts'
 import { Stage } from '../../src/stage/stage.ts'
 import { look } from '../../src/wall/sight.ts'
 import { Wall } from '../../src/wall/wall.ts'
-import { Bot, KEYS, type Manner } from '../bot.ts'
+import { Bot, frame, KEYS, type Manner } from '../bot.ts'
 import type { Log } from './booth-shot.ts'
 import { KEY, lineOf } from './key.ts'
-import { type Arm, drawKeyboard, headline, note } from './props.ts'
+import { type Arm, backdrop, dots, drawKeyboard, headline, note } from './props.ts'
 import { Pupil, type Step } from './pupil.ts'
 import type { Cut, Shot } from './reel.ts'
 
@@ -74,7 +74,6 @@ export class Game implements Shot {
   readonly #zero: number
   #now = 0
   #film = 0
-  #open = false
 
   constructor(desk: Desk, cut: Cut, { people, seed, scene = 'play', at = 0, manner = {}, spread = 90, strips = false, keyboard = false, lesson }: GameOptions) {
     const seeds = rng(seed)
@@ -83,9 +82,9 @@ export class Game implements Shot {
     this.#show = new Watched({
       stage: this.#stage, book: desk.book, lengths: desk.lengths, seed: () => String(seeds.next()),
       ears: {
-        hear: (m, channel, who) => this.#open && ears?.hear(m, channel, who),
-        cue: (cue, t, height) => this.#open && ears?.cue(cue, t, height),
-        silence: (t) => this.#open && ears?.silence(t),
+        hear: (m, channel, who) => ears?.hear(m, channel, who),
+        cue: (cue, t, height) => ears?.cue(cue, t, height),
+        silence: (t) => ears?.silence(t),
         volume: () => {},
       },
     }, 0)
@@ -104,14 +103,11 @@ export class Game implements Shot {
     }
     this.#zero = this.#now
     ears = desk.ears((own) => cut.outside(own - this.#zero), seed, this.#zero)
-    this.#open = true
   }
 
   #step(): void {
     this.#now += FRAME
-    if (this.#now >= 2000 && this.#now < 2000 + FRAME) this.#bots[0]?.start(this.#show, this.#now)
-    if (this.#now >= 2000) for (const bot of this.#bots) bot.act(this.#show, this.#stage, this.#now)
-    this.#show.tick(this.#now)
+    frame(this.#show, this.#stage, this.#bots, this.#now, FRAME)
     for (const { id } of KEYS) {
       const before = this.#down.get(id) ?? 0
       this.#down.set(id, Math.min(1, Math.max(0, before + (this.#show.held.has(id) ? 0.34 : -0.22))))
@@ -129,9 +125,7 @@ export class Game implements Shot {
 
   draw(ctx: CanvasRenderingContext2D): void {
     // Standing still is not the same as being a photograph: the ink goes on breathing.
-    const still = this.#cut.stops.some(({ at, ms }) => this.#film >= at && this.#film < at + ms)
-    const now = this.#now + (still ? (Math.floor(this.#film / 142.857) % 3) * 142.857 : 0)
-    this.#show.draw(ctx, now)
+    this.#show.draw(ctx, this.#now, boil(this.#film))
     if (!this.#keyboard) return
     const arms = this.#stage.chairs.flatMap((chair, seat): Arm[] => {
       if (!chair?.person) return []
@@ -218,12 +212,6 @@ export class Studio implements Shot {
 // ------------------------------------------------------------------ eight portraits
 
 export const DIM: Partial<Record<Name, string>> = { dash: '#2257f0', also: '#f2465a', um: '#5a4be0', sorry: '#1f3bb8', lag: '#ffcf0f', tank: '#d63fa6', hush: '#ff9d0a', essay: '#19c0a2' }
-const sheets = new Map<string, Sheet>()
-const dots = (colour: string): Sheet => {
-  let s = sheets.get(colour)
-  if (!s) sheets.set(colour, (s = halftone(1100, 30, colour, 1.02)))
-  return s
-}
 
 interface Portrait {
   who: Name
@@ -261,8 +249,7 @@ export class Portraits implements Shot {
     const one = this.#each.findLast((e) => t >= e.at) ?? (this.#each[0] as Portrait)
     const since = t - one.at
     const take = boil(t)
-    const ground = DIM[one.who] as string
-    ctx.fillStyle = ground
+    ctx.fillStyle = DIM[one.who] as string
     ctx.fillRect(0, 0, 1920, 1080)
     ctx.save()
     ctx.globalAlpha = 0.5
@@ -323,12 +310,7 @@ export class Hands implements Shot {
 
   draw(ctx: CanvasRenderingContext2D): void {
     const take = boil(this.#now)
-    ctx.fillStyle = '#2257f0'
-    ctx.fillRect(0, 0, 1920, 1080)
-    ctx.save()
-    ctx.globalAlpha = 0.9
-    ctx.drawImage(dots('#1a35a8').canvas, 0, 0, 1920, 1080)
-    ctx.restore()
+    backdrop(ctx)
     const order = ['key:KeyQ', 'key:KeyA', 'key:Space', 'key:KeyP', 'key:Enter']
     const shake = Math.max(0, ...this.#at.map((t) => (this.#now > t + 90 ? 1 - (this.#now - t - 90) / 160 : 0)))
     const arms = order.map((id, i): Arm => {
@@ -376,9 +358,7 @@ export class Behind implements Shot {
 
   #step(): void {
     this.#now += FRAME
-    if (this.#now >= 2000 && this.#now < 2000 + FRAME) this.#bots[0]?.start(this.#show, this.#now)
-    if (this.#now >= 2000) for (const bot of this.#bots) bot.act(this.#show, this.#stage, this.#now)
-    this.#show.tick(this.#now)
+    frame(this.#show, this.#stage, this.#bots, this.#now, FRAME)
     if (this.#show.scene !== this.#scene) {
       this.#scene = this.#show.scene
       this.#sent = 0

@@ -193,7 +193,7 @@ export class Speaker implements Ears {
       case 'end':
         return
       default:
-        moment satisfies never
+        return moment satisfies never
     }
   }
 
@@ -226,7 +226,7 @@ export class Speaker implements Ears {
         this.#noise('pop', at, 0.4)
         return
       default:
-        cue satisfies never
+        return cue satisfies never
     }
   }
 

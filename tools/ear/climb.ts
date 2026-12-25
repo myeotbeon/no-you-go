@@ -49,11 +49,11 @@ function nudges(sound: Loose): [string, Loose][] {
 /** Writes one row back into the table in the source file, and leaves everything around it alone. */
 function keep(code: string, s: Loose): void {
   const hz = (list: number[]): string => `[${list.map((x) => Math.round(x / 5) * 5).join(', ')}]`
-  const row = (readFileSync(FILE, 'utf8').match(new RegExp(`^  ${code}: \\{ .* \\},$`, 'm')) as RegExpMatchArray)[0]
-  let next = row.replace(/f: \[[^\]]*\]/, `f: ${hz(s.f)}`).replace(/ms: \d+/, `ms: ${Math.round(s.ms)}`).replace(/voice: [\d.]+/, `voice: ${Math.round(s.voice * 100) / 100}`)
-  if (s.to) next = next.replace(/to: \[[^\]]*\]/, `to: ${hz(s.to)}`)
-  if (s.hiss) next = next.replace(/hiss: \[[^\]]*\]/, `hiss: [${Math.round(s.hiss[0] as number)}, ${hz(s.hiss.slice(1)).slice(1)}`)
-  if (s.burst) next = next.replace(/burst: \[[^\]]*\]/, `burst: [${Math.round(s.burst[0] as number)}, ${hz(s.burst.slice(1, 3)).slice(1, -1)}, ${Math.round(s.burst[3] as number)}]`)
+  const row = (readFileSync(FILE, 'utf8').match(new RegExp(`^  ${code}: \\{ .* },$`, 'm')) as RegExpMatchArray)[0]
+  let next = row.replace(/f: \[[^\]]*]/, `f: ${hz(s.f)}`).replace(/ms: \d+/, `ms: ${Math.round(s.ms)}`).replace(/voice: [\d.]+/, `voice: ${Math.round(s.voice * 100) / 100}`)
+  if (s.to) next = next.replace(/to: \[[^\]]*]/, `to: ${hz(s.to)}`)
+  if (s.hiss) next = next.replace(/hiss: \[[^\]]*]/, `hiss: [${Math.round(s.hiss[0] as number)}, ${hz(s.hiss.slice(1)).slice(1)}`)
+  if (s.burst) next = next.replace(/burst: \[[^\]]*]/, `burst: [${Math.round(s.burst[0] as number)}, ${hz(s.burst.slice(1, 3)).slice(1, -1)}, ${Math.round(s.burst[3] as number)}]`)
   writeFileSync(FILE, readFileSync(FILE, 'utf8').replace(row, () => next))
 }
 

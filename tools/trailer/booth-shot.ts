@@ -1,8 +1,8 @@
 import type { Name } from '../../src/sim/cast.ts'
 import { FACE } from '../../src/stage/bubble.ts'
 import { ART } from '../../src/stage/cast-art.ts'
-import { boil, brush, curve, fill, halftone, INK, type Line, PAPER, type Sheet, trace } from '../../src/stage/ink.ts'
-import { type Arm, drawKeyboard, note } from './props.ts'
+import { boil, brush, curve, fill, INK, type Line, PAPER, trace } from '../../src/stage/ink.ts'
+import { type Arm, backdrop, drawKeyboard, note } from './props.ts'
 import type { Cut, Shot, Tape } from './reel.ts'
 
 export const LIVE = '/tools/trailer/live'
@@ -48,13 +48,6 @@ export const seek = (video: HTMLVideoElement, t: number): Promise<void> =>
         video.currentTime = t
       })
 
-const sheets = new Map<string, Sheet>()
-const dots = (colour: string): Sheet => {
-  let s = sheets.get(colour)
-  if (!s) sheets.set(colour, (s = halftone(1100, 30, colour, 1.02)))
-  return s
-}
-
 const TABLE = { x: 44, y: 192, w: 768, h: 432 }
 const WALL = { x: 860, y: 48, w: 1016, h: 571.5 }
 
@@ -98,12 +91,7 @@ export class Live implements Shot {
 
   draw(ctx: CanvasRenderingContext2D, now: number): void {
     const take = boil(now)
-    ctx.fillStyle = '#2257f0'
-    ctx.fillRect(0, 0, 1920, 1080)
-    ctx.save()
-    ctx.globalAlpha = 0.9
-    ctx.drawImage(dots('#1a35a8').canvas, 0, 0, 1920, 1080)
-    ctx.restore()
+    backdrop(ctx)
     if (!loaded) return
     const { stage, wall } = loaded
     const log = this.#log

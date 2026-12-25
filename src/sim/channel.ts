@@ -360,7 +360,7 @@ export class Channel {
         this.#done = true
         return this.#say({ at: this.#now, kind: 'end', height: this.#height })
       default:
-        plan satisfies never
+        return plan satisfies never
     }
   }
 

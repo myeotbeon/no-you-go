@@ -31,10 +31,10 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
   return node
 }
 
-function save(name: string, type: string, text: string): void {
+function save(scope: Scope, name: string, type: string, text: string): void {
   const url = URL.createObjectURL(new Blob([text], { type }))
+  scope.hold(name, () => URL.revokeObjectURL(url))
   el('a', { href: url, download: name }).click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
 /** Behind the curtain. A right click opens it, or Ctrl, Alt and S together: visitors have no mouse, and three hands are never that lucky. */
@@ -168,8 +168,8 @@ export class Staff {
       el('h2', { textContent: 'The day' }),
       ...this.#day(),
       el('div', { className: 'row' },
-        button('Save for a spreadsheet', () => save(`no-you-go ${day}.csv`, 'text/csv', csv(book.ledger.since(0)))),
-        button('Save everything', () => save(`no-you-go ${day}.json`, 'application/json', book.ledger.toFile())),
+        button('Save for a spreadsheet', () => save(scope, `no-you-go ${day}.csv`, 'text/csv', csv(book.ledger.since(0)))),
+        button('Save everything', () => save(scope, `no-you-go ${day}.json`, 'application/json', book.ledger.toFile())),
         button('Add the day of another computer', () => file.click(), 'plain'), file, added,
       ),
     ]

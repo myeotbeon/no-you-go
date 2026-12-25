@@ -27,7 +27,7 @@ abstract class OnAir implements Scene {
   protected readonly booth: Booth
   #next: Scene | null = null
 
-  constructor(booth: Booth) {
+  protected constructor(booth: Booth) {
     this.booth = booth
   }
 
@@ -202,7 +202,7 @@ export class Join extends OnAir {
   readonly channel: Channel
   readonly #owners = new Map<string, { seat: Seat; x: number }>()
   readonly #held = new Set<string>()
-  #from: number
+  readonly #from: number
   #until: number
   #heard = false
   /** the same person with the same key: they know all this */

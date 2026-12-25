@@ -26,7 +26,7 @@ const tables: [string, PersonName[]][] = [
   ['five, one taps slowly', ['first', 'first', 'first', 'first', 'slowHammer']],
   ['five bulldozers', ['bulldozer', 'bulldozer', 'bulldozer', 'bulldozer', 'bulldozer']],
 ]
-console.log(`${RUNS} sessions each`)
+console.log(`Simulated squads, not people. ${RUNS} sessions each.`)
 console.log('table'.padEnd(20), 'cloud (10-90%)  9.0  | own heard/dealt | presses, idle s | crossed afterYou mutes | clear/crossed/quiet % | sec (max) | lift per wave')
 for (const [name, players] of tables) {
   if (only && !name.includes(only)) continue

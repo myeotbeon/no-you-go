@@ -107,7 +107,7 @@ const shadeOf = (colour: string): Sheet => {
   return sheet
 }
 
-const HAND: readonly Node[] = [[-44, 2], [-45, -20], [-27, -43], [0, -49], [27, -43], [45, -20], [44, 2], [31, 13], [16, 7], [0, 14], [-16, 7], [-31, 13]]
+export const HAND: readonly Node[] = [[-44, 2], [-45, -20], [-27, -43], [0, -49], [27, -43], [45, -20], [44, 2], [31, 13], [16, 7], [0, 14], [-16, 7], [-31, 13]]
 
 /** Draws one teammate standing at the origin. Returns where the voice comes out, in the caller's coordinates. */
 export function drawMate(ctx: CanvasRenderingContext2D, who: Name, pose: Pose, seed: number, take: number, scale = 1): Pt {
