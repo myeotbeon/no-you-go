@@ -194,31 +194,41 @@ interface Layout {
 }
 const layouts = new Map<string, Layout>()
 
+/** As much on every line as there is room for. */
+function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): Layout['lines'] {
+  const lines: Layout['lines'] = []
+  let line = ''
+  let from = 0
+  let at = 0
+  for (const word of text.split(' ')) {
+    const next = line ? `${line} ${word}` : word
+    if (line && ctx.measureText(next).width > width) {
+      lines.push({ text: line, width: ctx.measureText(line).width, from })
+      from = at
+      line = word
+    } else line = next
+    at += word.length + 1
+  }
+  return [...lines, { text: line, width: ctx.measureText(line).width, from }]
+}
+
 /** The biggest type that fits, in as few lines as look good. Cached: measuring text sixty times a second is not free. */
 export function layout(ctx: CanvasRenderingContext2D, text: string, width: number, height: number, max: number): Layout {
   const key = `${text}|${Math.round(width / 8)}|${Math.round(height / 8)}|${max}`
   const known = layouts.get(key)
   if (known) return known
-  const words = text.split(' ')
   let best: Layout = { size: 12, lines: [{ text, width, from: 0 }] }
   for (let size = max; size >= 14; size -= 2) {
     ctx.font = `${size}px ${FACE}`
-    const lines: Layout['lines'] = []
-    let line = ''
-    let from = 0
-    let at = 0
-    for (const word of words) {
-      const next = line ? `${line} ${word}` : word
-      if (line && ctx.measureText(next).width > width) {
-        lines.push({ text: line, width: ctx.measureText(line).width, from })
-        from = at
-        line = word
-      } else line = next
-      at += word.length + 1
-    }
-    lines.push({ text: line, width: ctx.measureText(line).width, from })
+    const lines = wrap(ctx, text, width)
     best = { size, lines }
     if (lines.length * size * 1.02 <= height && lines.every((l) => l.width <= width)) break
+  }
+  // One word alone on the last line looks like a mistake: narrower, for as long as that does not take another line.
+  for (let less = width * 0.95; best.lines.length > 1; less *= 0.95) {
+    const lines = wrap(ctx, text, less)
+    if (lines.length > best.lines.length || lines.some((l) => l.width > less)) break
+    best = { size: best.size, lines }
   }
   if (layouts.size > 600) layouts.clear()
   layouts.set(key, best)

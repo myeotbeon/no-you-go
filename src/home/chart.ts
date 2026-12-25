@@ -19,7 +19,7 @@ const FAINT = '#75674c'
 export function plan({ x, y, w, h }: Box, { ms, seats }: Minute): { row: number; top: number; left: number; at(t: number): number; when(x: number): number } {
   const top = y + h * 0.09
   const row = (y + h - top) / seats.length
-  const left = x + row * 2.25
+  const left = x + row * 2.5
   const wide = x + w - left
   return { row, top, left, at: (t) => left + (wide * t) / ms, when: (px) => Math.min(ms, Math.max(0, ((px - left) / wide) * ms)) }
 }
@@ -39,7 +39,7 @@ export function drawChart(ctx: CanvasRenderingContext2D, minute: Minute, box: Bo
     ctx.fillStyle = FAINT
     ctx.fillText(String(i + 1), (at(from) + at(to)) / 2, (box.y + top) / 2)
   })
-  if (chord.length > 0) drawNote(ctx, (at(Math.min(...chord.map(({ from }) => from))) + at(ms)) / 2, (box.y + top) / 2, (top - box.y) * 0.9)
+  if (chord.length > 0) drawNote(ctx, (at(Math.min(...chord.map(({ from }) => from))) + at(ms)) / 2, (box.y + top) / 2, (top - box.y) * 0.76)
   // Where they met, from the first to the last of them.
   for (const { from, to } of noise) {
     const rows = voices.filter((v) => v.from < to && v.to > from).map(({ seat }) => seat)
@@ -53,11 +53,11 @@ export function drawChart(ctx: CanvasRenderingContext2D, minute: Minute, box: Bo
     const { height, scale } = ART[who]
     ctx.save()
     ctx.translate(box.x + row * 0.55, floor - 2)
-    drawMate(ctx, who, AT_REST, seat, take, (row * 0.86) / (Math.max(230, height) * 1.12 * scale))
+    drawMate(ctx, who, AT_REST, seat, take, (row * (who === 'hush' ? 0.7 : 0.86)) / (Math.max(230, height) * 1.12 * scale))
     ctx.restore()
     if (!person) return
     ctx.save()
-    ctx.translate(box.x + row * 1.62, floor - row / 2)
+    ctx.translate(box.x + row * 1.74, floor - row / 2)
     ctx.scale(row / 62, row / 62)
     drawKey(ctx, 0, 0, key.length > 2 ? 66 : 46, 37, key, false, seat, take, Math.min(23, 74 / Math.max(1, key.length)))
     ctx.restore()

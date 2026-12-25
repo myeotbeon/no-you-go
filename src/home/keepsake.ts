@@ -1,5 +1,5 @@
 import type { Take } from '../sim/take.ts'
-import { FACE, layout, RED } from '../stage/bubble.ts'
+import { FACE } from '../stage/bubble.ts'
 import { Print } from '../stage/cel.ts'
 import { boil, brush, INK } from '../stage/ink.ts'
 import { fitting, sheet } from '../stage/results.ts'
@@ -26,7 +26,8 @@ export const SECOND_PAGE = 8000
 
 const W = 1000
 const H = 500
-const CODE = 298
+/** as big as the one on the wall: the five who want it are standing in front of this one */
+const CODE = 388
 const CODE_X = W + 1 - CODE
 const sheets = [0, 1, 2].map(() => new Print(W + 60, H + 60))
 
@@ -47,16 +48,12 @@ function print(ctx: CanvasRenderingContext2D, { minute, code }: Keepsake, take: 
   ctx.fillText('Your minute on one channel', 60, 94)
   drawChart(ctx, minute, { x: 58, y: 112, w: wide, h: 332 }, take)
   ctx.textBaseline = 'alphabetic'
+  ctx.fillStyle = INK
   ctx.font = `${fitting(ctx, verdict(minute), 34, wide)}px ${FACE}`
-  ctx.fillStyle = lostIn(minute) < 50 ? INK : RED
   ctx.fillText(verdict(minute), 60, 496)
   if (!code) return
-  ctx.fillStyle = INK
-  ctx.font = `42px ${FACE}`
+  ctx.font = `46px ${FACE}`
   ctx.fillText('Take it home', CODE_X, 88)
-  const words = layout(ctx, 'This is not a link to a recording. It is the recording.', CODE, 84, 27)
-  ctx.font = `${words.size}px ${FACE}`
-  words.lines.forEach((line, i) => ctx.fillText(line.text, CODE_X, 446 + i * words.size * 1.1))
 }
 
 /** Laid on top of the things that nobody heard. */

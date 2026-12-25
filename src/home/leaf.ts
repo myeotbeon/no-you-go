@@ -1,11 +1,10 @@
 import { FACE, layout, RED } from '../stage/bubble.ts'
 import { Print } from '../stage/cel.ts'
-import { boil, brush, fill, halftone, INK, PAPER, type Sheet, trace } from '../stage/ink.ts'
+import { boil, brush, fill, halftone, INK, type Line, PAPER, type Sheet, trace } from '../stage/ink.ts'
 import { fitting, poster, sheet } from '../stage/results.ts'
 import { H, W } from '../stage/stage.ts'
 import { caption, drawFrame, frame, WALLPAPER, YELLOW } from '../wall/page.ts'
 import { type Box, drawChart, drawNow, plan } from './chart.ts'
-import { lostIn } from './minute.ts'
 import { verdict } from './keepsake.ts'
 import type { Rerun } from './rerun.ts'
 
@@ -75,15 +74,15 @@ function drawBest(ctx: CanvasRenderingContext2D, { x, y, w, h }: Box, name: stri
   trace(ctx, frame(box))
   ctx.clip()
   dots ??= halftone(620, 20, '#ff9d0a', 0.92)
-  ctx.drawImage(dots.canvas, x - 40, y + h * 0.3, w + 80, h)
+  ctx.drawImage(dots.canvas, x - 40, y + h * 0.3 - w * 0.2, w + 80, ((w + 80) * dots.canvas.height) / dots.canvas.width)
   ctx.restore()
   drawFrame(ctx, box, 610, take)
   const upright = h < 340
   const size = upright ? h * 0.36 : 46
-  poster(ctx, name, x + 30, y + size + 18, fitting(ctx, name, size, w - 60), PAPER)
+  poster(ctx, name, x + 30, y + (upright ? size * 0.98 + 4 : size + 18), fitting(ctx, name, size, w - 60), PAPER)
   const number = height > 8.999 ? '9' : height.toFixed(1)
-  const big = upright ? h * 0.5 : 196
-  const floor = y + h - (upright ? h * 0.13 : 90)
+  const big = upright ? h * 0.48 : 196
+  const floor = y + h - (upright ? h * 0.115 : 90)
   const wide = poster(ctx, number, x + 26, floor, big, PAPER)
   ctx.fillStyle = INK
   ctx.font = `${upright ? big * 0.46 : 44}px ${FACE}`
@@ -96,6 +95,15 @@ let printed = ''
 
 export type Offer = 'hear' | 'again' | ''
 const OFFERS: Record<Offer, string> = { hear: 'Tap to hear it', again: 'Once more?', '': '' }
+
+/** What a finger would do, with the sign in front of it that everybody knows from their telephone. */
+function drawOffer(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, take: number): void {
+  caption(ctx, `     ${text}`, x, y, 'left', size, take)
+  const [left, middle, half] = [x + size * 0.7, y + size * 0.81, size * 0.42]
+  const arrow: Line = [[left, middle - half], [left + size * 0.75, middle], [left, middle + half]]
+  fill(ctx, arrow, RED)
+  brush(ctx, arrow, 5, 9, take)
+}
 
 /** @param digits how long the number is that all of this comes from */
 export function drawLeaf(ctx: CanvasRenderingContext2D, leaf: Leaf, rerun: Rerun, digits: number, offer: Offer, now: number): void {
@@ -115,7 +123,7 @@ export function drawLeaf(ctx: CanvasRenderingContext2D, leaf: Leaf, rerun: Rerun
     pen.restore()
     drawChart(pen, minute, inside(leaf), take)
     pen.textBaseline = 'alphabetic'
-    pen.fillStyle = lostIn(minute) < 50 ? INK : RED
+    pen.fillStyle = INK
     pen.font = `${fitting(pen, verdict(minute), legend, chart.w - 60)}px ${FACE}`
     pen.fillText(verdict(minute), chart.x + 30, chart.y + chart.h - legend * 0.6)
     block(pen, `There is no video of this. Your link is ${digits} digits long, and that is all it takes to play your minute again.`, words, 46, INK)
@@ -123,7 +131,7 @@ export function drawLeaf(ctx: CanvasRenderingContext2D, leaf: Leaf, rerun: Rerun
     drawFrame(pen, play, 690, take)
     block(pen, 'Play it yourself', { ...play, w: play.w - 60, x: play.x + 30 }, 62, PAPER)
   }), 0, 0)
-  drawNow(ctx, minute, inside(leaf), Math.min(rerun.t, minute.ms))
+  if (rerun.t < minute.ms) drawNow(ctx, minute, inside(leaf), rerun.t)
   ctx.save()
   ctx.beginPath()
   ctx.rect(screen.x, screen.y, screen.w, screen.h)
@@ -135,9 +143,10 @@ export function drawLeaf(ctx: CanvasRenderingContext2D, leaf: Leaf, rerun: Rerun
   drawFrame(ctx, screen, 630, take)
   // The signs on the desks are under there when it is over.
   const done = rerun.t > minute.ms
-  if (!done) caption(ctx, rerun.note, screen.x + screen.w + 8, screen.y + screen.h - legend * 1.3, 'right', legend * 1.05, take)
+  // One plaque at a time: as long as nobody has tapped, the only thing to read is what to do.
+  if (!done && offer !== 'hear') caption(ctx, rerun.note, screen.x + screen.w + 8, screen.y + screen.h - legend * 1.3, 'right', legend * 1.05, take)
   const beat = 1 + 0.03 * Math.sin(now / 220)
-  if (offer) caption(ctx, OFFERS[offer], screen.x - 8, done ? screen.y + screen.h * 0.08 : screen.y + screen.h - legend * 1.5, 'left', legend * 1.25 * beat, take)
+  if (offer) drawOffer(ctx, OFFERS[offer], screen.x - 8, done ? screen.y + screen.h * 0.08 : screen.y + screen.h - legend * 1.5, legend * 1.25 * beat, take)
 }
 
 /** What there is to see if the number is not a minute, or not one of ours. */
