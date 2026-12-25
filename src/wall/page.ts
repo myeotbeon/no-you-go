@@ -56,7 +56,7 @@ function drawBest(ctx: CanvasRenderingContext2D, best: Row | undefined, table: T
     block(ctx, `${WHO[table]} Nobody has been up there today.`.trim(), x + 30, y + 30, w - 60, h - 60, 74, INK)
     return
   }
-  const call = last ? 'Or just beat the last ones:' : `${WHO[table]} Beat this:`
+  const call = last ? 'Or just beat the last squad:' : `${WHO[table]} Beat this:`
   poster(ctx, call, x + 30, y + 66, fitting(ctx, call, 46, w - 64), PAPER)
   const width = poster(ctx, best.height > 8.999 ? '9' : best.height.toFixed(1), x + 24, y + 238, 196, PAPER)
   ctx.font = `34px ${FACE}`

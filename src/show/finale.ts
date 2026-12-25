@@ -7,7 +7,7 @@ import type { Ears } from './booth.ts'
 /** the smallest silence that anybody notices, ms */
 const AFTER = 110
 
-/** The last chord, the way it looks and sounds: on the stage, on the second screen, and on a telephone at home. */
+/** The last chord, the way it looks and sounds: on the stage, on the second screen, and on a phone at home. */
 export class Finale {
   readonly #stage: Stage
   readonly #encore: Encore

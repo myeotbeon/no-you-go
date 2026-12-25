@@ -15,6 +15,10 @@ export class Glass {
   #size: readonly [number, number] = [W, H]
   #scale = 1
   #around = ''
+  readonly #page = document.querySelector('.aloud') as HTMLElement
+  /** what the page says while nobody is playing */
+  readonly #rules = this.#page.textContent
+  #said = ''
 
   private constructor(scope: Scope, canvas: HTMLCanvasElement, shape: Shape) {
     this.canvas = canvas
@@ -58,6 +62,11 @@ export class Glass {
     if (paint !== this.#around) document.documentElement.style.background = this.#around = paint
   }
 
+  /** All of this is one picture. Whoever cannot see it has the same thing in words, and a screen reader reads them out. */
+  aloud(words: string): void {
+    if (words !== this.#said) this.#page.textContent = (this.#said = words) || this.#rules
+  }
+
   #fit(): void {
     // Sharper than the picture was drawn is only slower.
     const [w, h] = (this.#size = this.#shape(innerWidth, innerHeight))
@@ -67,7 +76,7 @@ export class Glass {
   }
 }
 
-/** A telephone that is held upright shows a picture as high as a thumb. */
+/** A phone that is held upright shows a picture as high as a thumb. */
 export function askToTurn(): void {
   ;(document.querySelector('.turn') as HTMLElement).hidden = false
 }

@@ -132,6 +132,7 @@ export async function openStage(app: Scope): Promise<void> {
       show.tick(now)
       show.draw(glass.pen, now)
       glass.surround(...booth.stage.around)
+      glass.aloud(show.scene.words)
       // Two things that only the staff can put right, and that nobody would notice.
       if (now - frontAt > 2500) drawInvite(glass.pen, 'Click here once. The keyboard is talking to another window.', now, 0)
       if (ledger.health !== 'disk' && show.scene.name === 'title') drawAside(glass.pen, 'not saving: a right click opens the staff panel')

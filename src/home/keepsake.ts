@@ -8,7 +8,7 @@ import { essential, lostIn, type Minute, minute } from './minute.ts'
 import { numberOf } from './number.ts'
 import { type Modules, qr } from './qr.ts'
 
-/** With more digits than this, the dots get too small for a telephone at arm's length. */
+/** With more digits than this, the dots get too small for a phone at arm's length. */
 const DENSE = 800
 
 /** What is left of a squad: their minute, and a way to take it home. */

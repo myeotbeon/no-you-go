@@ -4,7 +4,7 @@ import type { Channel as Wire } from '../src/kernel/link.ts'
 import { rng } from '../src/kernel/rng.ts'
 import { Scope } from '../src/kernel/scope.ts'
 import { type Booth, type Button, DEAF } from '../src/show/booth.ts'
-import { Book, type Entry, isEntry } from '../src/show/book.ts'
+import { Book, type Entry, isEntry, printed } from '../src/show/book.ts'
 import { csv, summary } from '../src/show/daybook.ts'
 import { placeOf, Result } from '../src/show/scenes.ts'
 import { Show } from '../src/show/show.ts'
@@ -115,6 +115,20 @@ describe('A visit', () => {
     until('play', [])
     show.tick(now() + 3_600_000)
     expect(show.scene.name).toBe('title')
+  })
+
+  it('can be followed in words by somebody who does not see the picture', async () => {
+    const { show, run, until, now } = await table('words')
+    const bots = [new Bot(SPACE, { lag: 250 }, 'words'), new Bot(P, { lag: 320 }, 'words')]
+    // The title never stops explaining itself, and the page has said all of that already.
+    run(3000)
+    expect(show.scene.words).toBe('')
+    bots[0]?.start(show, now())
+    until('check', bots)
+    expect(show.scene.words).toBe('Mic check! Everybody hold!')
+    until('result', bots)
+    const { results, words } = show.scene as Result
+    expect(words).toContain(`${results.name}: ${printed(results.height)} of nine clouds. ${results.place}. ${results.advice}`)
   })
 
   it('asks for a deliberate key before it plays again', async () => {

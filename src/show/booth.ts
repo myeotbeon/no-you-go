@@ -65,6 +65,8 @@ export interface Scene {
   /** set once this scene is over */
   readonly next: Scene | null
   readonly live: Live | null
+  /** what is going on, for somebody who cannot see the picture. Empty while there is nothing that the page has not said already */
+  readonly words: string
   press(button: Button, at: number): void
   release(id: string, at: number): void
   tick(now: number): void

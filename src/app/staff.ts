@@ -41,6 +41,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
   return node
 }
 
+/** One squad, two squads. */
+const some = (n: number, one: string, more = `${one}s`): string => `${n} ${n === 1 ? one : more}`
+
 function save(scope: Scope, name: string, type: string, text: string): void {
   const url = URL.createObjectURL(new Blob([text], { type }))
   scope.hold(name, () => URL.revokeObjectURL(url))
@@ -60,7 +63,7 @@ function print(canvas: HTMLCanvasElement, code: Modules): void {
 
 /** Behind the curtain. A right click opens it, or Ctrl, Alt and S together: visitors have no mouse, and three hands are never that lucky. */
 export class Staff {
-  readonly #dialog = el('dialog', { className: 'staff' })
+  readonly #dialog = el('dialog', { className: 'staff', ariaLabel: 'Behind the curtain' })
   readonly #backstage: Backstage
   readonly #scope: Scope
   readonly #down = new Map<string, string>()
@@ -138,7 +141,7 @@ export class Staff {
       trial.hidden = modules === null
       if (modules) print(trial, modules)
       code.className = ''
-      code.textContent = modules ? ' Every result has a code for telephones that opens this page. Try it with this one: it should start to play.' : ' Results have no code yet. Put no-you-go.html on the web, and type its address here.'
+      code.textContent = modules ? ' Every result has a QR code that opens this page on a phone. Try it with this one: it should start to play.' : ' Results have no QR code yet. Put no-you-go.html on the web, and type its address here.'
     }
     sayCode()
     home.onchange = () => {
@@ -156,13 +159,13 @@ export class Staff {
     }
     const tell = (): void => {
       sound.textContent = `${this.#backstage.sound()} `
-      picture.textContent = frames.count < 60 ? 'measuring' : `${(1000 / frames.quantile(0.5)).toFixed(0)} pictures a second; one in a hundred took longer than ${frames.quantile(0.99).toFixed(0)} ms`
+      picture.textContent = frames.count < 60 ? 'measuring' : `${(1000 / frames.quantile(0.5)).toFixed(0)} frames a second; one in a hundred took longer than ${frames.quantile(0.99).toFixed(0)} ms`
       wall.textContent = this.#backstage.wall() ? 'connected' : 'not open'
       const onDisk = book.ledger.health === 'disk'
       disk.className = onDisk ? '' : 'bad'
-      disk.textContent = onDisk ? `${book.today.length} squads today, ${book.ledger.size} in all, saved on this computer` : 'NOT SAVED. This is a private window, or the disk is full. The game keeps trying. Press Save everything before you close it.'
+      disk.textContent = onDisk ? `${some(book.today.length, 'squad')} today, ${book.ledger.size} in all, saved on this computer` : 'NOT SAVED. This is a private window, or the disk is full. The game keeps trying. Press Save everything before you close it.'
       keys.textContent = this.#down.size > 0 ? `${[...this.#down.values()].join(', ')}. Most at once: ${this.#most}` : `Hold down five keys at the same time. Most at once: ${this.#most}`
-      troubles.textContent = this.#backstage.troubles.length === 0 ? 'none' : `restarted itself ${this.#backstage.troubles.length} times, last because of: ${this.#backstage.troubles.at(-1)}`
+      troubles.textContent = this.#backstage.troubles.length === 0 ? 'none' : `restarted itself ${some(this.#backstage.troubles.length, 'time')}, last because of: ${this.#backstage.troubles.at(-1)}`
     }
     tell()
     scope.every(200, tell)
@@ -176,7 +179,7 @@ export class Staff {
     file.onchange = async () => {
       const [first] = file.files ?? []
       if (!first) return
-      added.textContent = await first.text().then((text) => book.ledger.merge(text)).then((n) => `${n} squads added.`, () => 'That is not a day from this game.')
+      added.textContent = await first.text().then((text) => book.ledger.merge(text)).then((n) => `${some(n, 'squad')} added.`, () => 'That is not a day from this game.')
       this.#backstage.changed()
     }
 
@@ -227,7 +230,7 @@ export class Staff {
     if (s.squads === 0) return [el('p', { textContent: 'Nobody has played yet.' })]
     const most = Math.max(...s.hours.map((h) => h.squads))
     return [
-      el('p', { textContent: `${s.squads} squads, ${s.people} people. Half of them got above ${s.middle.toFixed(1)}, the best ${s.best.toFixed(1)}. ${Math.round(100 * s.beatTheBox)}% did better than a cardboard box. ${s.unheard} things were never heard.` }),
+      el('p', { textContent: `${some(s.squads, 'squad')}, ${some(s.people, 'person', 'people')}. Half of them got above ${s.middle.toFixed(1)}, the best ${s.best.toFixed(1)}. ${Math.round(100 * s.beatTheBox)}% did better than a cardboard box. ${some(s.unheard, 'thing was', 'things were')} never heard.` }),
       el('div', { className: 'hours', title: 'squads in every hour' }, ...s.hours.map(({ hour, squads }) => {
         const bar = el('i')
         bar.style.height = `${Math.round((78 * squads) / most)}px`

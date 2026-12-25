@@ -1,6 +1,6 @@
 /**
  * What somebody has typed, as the address of this file on the web.
- * It has to be https: a telephone gives everything else no sound, and tells whoever opens it to go away.
+ * It has to be https: a phone gives everything else no sound, and tells whoever opens it to go away.
  * @returns null if it cannot be one, and nothing at all for nothing at all
  */
 export function addressOf(typed: string): string | null {

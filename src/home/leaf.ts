@@ -8,7 +8,7 @@ import { type Box, drawChart, drawNow, plan } from './chart.ts'
 import { verdict } from './keepsake.ts'
 import type { Rerun } from './rerun.ts'
 
-/** One leaf of the comic, for one person: upright for a telephone, sideways for everything else. */
+/** One leaf of the comic, for one person: upright for a phone, sideways for everything else. */
 export interface Leaf {
   w: number
   h: number
@@ -96,7 +96,7 @@ let printed = ''
 export type Offer = 'hear' | 'go' | 'again' | ''
 const OFFERS: Record<Offer, string> = { hear: 'Tap to hear it', go: 'Tap to go on', again: 'Once more?', '': '' }
 
-/** What a finger would do, with the sign in front of it that everybody knows from their telephone. */
+/** What a finger would do, with the sign in front of it that everybody knows from their phone. */
 function drawOffer(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, take: number): void {
   caption(ctx, `     ${text}`, x, y, 'left', size, take)
   const [left, middle, half] = [x + size * 0.7, y + size * 0.81, size * 0.42]

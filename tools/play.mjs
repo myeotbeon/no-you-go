@@ -68,6 +68,9 @@ if (what === 'staff') {
       await wait(300)
     }
     await wait(11_000)
+    const words = await stage.locator('.aloud').textContent()
+    console.log('in words:', words)
+    if (!words.includes('of nine clouds')) problems.add('whoever cannot see the picture does not know how it ended')
     await Promise.all([shot(stage, 'full-result'), shot(wall, 'full-wall-after')])
     await frames()
     await wall.reload(); await wait(700)

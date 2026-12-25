@@ -46,6 +46,10 @@ abstract class OnAir implements Scene {
     return null
   }
 
+  get words(): string {
+    return this.booth.stage.told
+  }
+
   protected air(now: number): Moment[] {
     const { stage, ears } = this.booth
     const moments = this.channel.advance(now)
@@ -103,6 +107,10 @@ export class Title extends OnAir {
     this.channel = new Channel(everybody(stage.chairs, this.#spare), [], lines, seed, now)
   }
 
+  override get words(): string {
+    return ''
+  }
+
   override press(button: Button, at: number): void {
     this.leave(at, () => new Join(this.booth, button, at))
   }
@@ -149,6 +157,10 @@ export class Demo extends OnAir {
     stage.cards = stage.altimeter = true
     stage.height = null
     this.channel = new Channel(stage.chairs as Chair[], [NINE[2], NINE[4]] as (typeof NINE)[number][], newScript(booth.lengths), booth.seed(), now)
+  }
+
+  override get words(): string {
+    return ''
   }
 
   override press(button: Button, at: number): void {
@@ -244,7 +256,7 @@ export class Join extends OnAir {
     booth.ears.volume(1, at)
     this.#claim(first, MIDDLE, at)
     this.press(first, at)
-    if (old) stage.tell(`${old.charAt(0).toUpperCase()}${old.slice(1)} stayed. Try it on them.`, at, 3000)
+    if (old) stage.tell(`${old.toUpperCase()} stayed. You know what to do.`, at, 3000)
     else if (!again) stage.tell('Keep holding until the last word.', at, 3000)
     for (const friend of friends) this.press(friend, at)
   }
@@ -464,7 +476,7 @@ export class Play extends OnAir {
     const [seat] = longest
     this.#guests.set(id, seat)
     stage.sit(seat, { ...(stage.chairs[seat] as Chair), key: label })
-    // Whatever is said about this chair afterwards, on paper or on a telephone, is said to them.
+    // Whatever is said about this chair afterwards, on paper or on a phone, is said to them.
     ;(this.#take.seats[seat] as Taken).key = label
     return seat
   }
@@ -617,13 +629,18 @@ export class Result extends OnAir {
       verdicts: verdicts(report, take.seats),
     }
     this.keepsake = keep(take, BUILD, booth.lengths, booth.home)
-    // The next squad takes this one's code down. If it does not hang anywhere else, it stays up long enough to find a telephone.
+    // The next squad takes this one's code down. If it does not hang anywhere else, it stays up long enough to find a phone.
     this.#asks = this.keepsake.code && !booth.wall ? SECOND_PAGE + 2400 : RESULTS_READY
     stage.hush()
     pose(stage, this.results, 0, now)
     this.channel = new Channel(everybody(stage.chairs, 'um'), [], hello(booth.lengths), take.seed, now)
     const nine = report.height > 8.999
     this.#cues = [[350, 'count'], ...papers.map((_, i): [number, Cue] => [1350 + i * 420, 'paper']), [1750, nine ? 'nine' : rank === 1 ? 'first' : 'stamp'], [3300, 'pop'], ...([[this.#asks, 'pop'], [SECOND_PAGE, 'paper']] as [number, Cue][]).sort(([a], [b]) => a - b)]
+  }
+
+  override get words(): string {
+    const { name, height, place, advice: lesson } = this.results
+    return `${name}: ${printed(height)} of nine clouds. ${place}. ${lesson} Hold a key to go again.`
   }
 
   override press(button: Button, at: number): void {

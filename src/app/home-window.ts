@@ -2,6 +2,7 @@ import { drawLeaf, drawSorry, type Leaf, leafFor, momentAt, within } from '../ho
 import { DIGITS, minuteOf } from '../home/number.ts'
 import { Rerun } from '../home/rerun.ts'
 import type { Scope } from '../kernel/scope.ts'
+import { printed } from '../show/book.ts'
 import { BUILD } from '../show/scenes.ts'
 import { lengths } from '../sound/lines.ts'
 import { Speaker } from '../sound/speaker.ts'
@@ -19,7 +20,7 @@ function lamp(): (on: boolean) => void {
   }
 }
 
-/** What somebody sees who has pointed their telephone at the code. Nothing is loaded for it, and nothing is sent. */
+/** What somebody sees who has pointed their phone at the code. Nothing is loaded for it, and nothing is sent. */
 export async function openHome(app: Scope, digits: string): Promise<void> {
   let leaf: Leaf = leafFor(innerWidth, innerHeight)
   const glass = await Glass.open(app, (width, height) => {
@@ -32,10 +33,11 @@ export async function openHome(app: Scope, digits: string): Promise<void> {
   const play = (): void => void (location.hash = '')
   const found = digits.length > DIGITS ? null : minuteOf(BigInt(digits))
   if (!found || found.build !== BUILD.slice(0, 4)) {
-    const sorry = found ? 'The rules have changed since you played. Your minute would not come out the same.' : 'Some of the link is missing.'
+    const sorry = found ? 'The rules have changed since you played. Your minute would not come out the same.' : 'Part of the link is missing.'
     app.listen<PointerEvent>(glass.canvas, 'pointerup', (e) => {
       if (within(leaf.play, ...glass.under(e))) play()
     })
+    glass.aloud(sorry)
     return void app.frame((now) => drawSorry(glass.pen, leaf, sorry, now))
   }
 
@@ -46,6 +48,7 @@ export async function openHome(app: Scope, digits: string): Promise<void> {
   speaker.awake = false
   const rerun = new Rerun(found.take, lengths(), speaker)
   document.title = `${rerun.name}: No, you go.`
+  glass.aloud(`${rerun.name}: ${printed(rerun.minute.height)} of nine clouds. Tap the picture, and their minute is played again.`)
   const sync = (): void => void (zero = audio.currentTime + 0.05 - rerun.t / 1000)
 
   /** Is there a finger on the chart, and which moment has it asked for? However often it reports, one look per picture is enough. */

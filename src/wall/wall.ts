@@ -168,7 +168,7 @@ export class Wall implements WallHandlers<Sight, Beat> {
     if (!this.#stage) drawAside(ctx, 'waiting for the stage window', '#75674c')
   }
 
-  /** As long as they may still be standing here, looking for their telephone. */
+  /** As long as they may still be standing here, looking for their phone. */
   get leaving(): Souvenir | null {
     const s = this.#souvenir
     return s && this.#now > s.from && (this.#now < s.until || (this.#act instanceof ResultAct && this.#act.photo !== null)) ? s : null

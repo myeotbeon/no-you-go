@@ -15,6 +15,7 @@ export async function openWall(app: Scope): Promise<void> {
   document.title = 'No, you go. (second screen)'
   const glass = await Glass.open(app)
   glass.surround(WALLPAPER, WALLPAPER)
+  glass.aloud('This is the second screen: the best of the day, and the round that is being played.')
   const nobody = new Book(await Ledger.open('nobody', isEntry, null))
   const wall = new Wall(lengths(), nobody, rng(dice()))
   const link = new WallLink<Sight, Beat, Stray>(app, LINK, wall, () => performance.now())

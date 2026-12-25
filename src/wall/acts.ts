@@ -197,7 +197,7 @@ export class LiveAct implements Act {
 
 /** Long enough to read all of it once. */
 const RESULTS_FOR = 4600
-/** Long enough to find the telephone, too. */
+/** Long enough to find the phone, too. */
 export const PHOTO_FOR = 45_000
 
 /** How high they got: the same picture that the five of them are looking at. It comes back after the slow part, for the photo and with their minute on it. */
