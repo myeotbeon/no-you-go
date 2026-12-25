@@ -131,7 +131,7 @@ export class Live implements Shot {
     } else if (k > 0.98) {
       note(ctx, 'The finished file, in a browser.', table.x + 800, table.y + table.h + 34)
       // That one is where the narrator talks.
-      if ((this.#now > 12_000 && this.#now < 16_100) || this.#now > 19_800) note(ctx, 'After an hour of squads: still 60 fps.', table.x + 800, table.y + table.h + 72)
+      if ((this.#now > 12_000 && this.#now < 16_100) || this.#now > 19_800) note(ctx, 'After half an hour of squads: still 60 fps.', table.x + 800, table.y + table.h + 72)
     }
 
     const held = new Map<string, number>()
